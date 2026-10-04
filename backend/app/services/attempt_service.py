@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -996,11 +997,23 @@ class AttemptService:
         )
         self.db.add(audit)
 
-        await self.db.commit()
-        await self.db.refresh(result)
-        await self.db.refresh(attempt)
-
-        return attempt, result
+        try:
+            await self.db.commit()
+            await self.db.refresh(result)
+            await self.db.refresh(attempt)
+            return attempt, result
+        except IntegrityError:
+            await self.db.rollback()
+            # Handle concurrent submission race: parallel transaction already finalized this attempt
+            res_att = await self.db.execute(
+                select(Attempt).where(Attempt.id == attempt_id).options(selectinload(Attempt.test))
+            )
+            committed_attempt = res_att.scalar_one_or_none()
+            res_ret = await self.db.execute(select(Result).where(Result.attempt_id == attempt_id))
+            committed_result = res_ret.scalar_one_or_none()
+            if committed_attempt and committed_result:
+                return committed_attempt, committed_result
+            raise
 
     async def get_result(
         self,

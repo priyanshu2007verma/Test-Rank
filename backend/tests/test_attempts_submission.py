@@ -244,3 +244,47 @@ async def test_answers_modification_rejected_after_submission(
         "terminal" in patch_res.json()["error"]["message"].lower()
         or "cannot be modified" in patch_res.json()["error"]["message"].lower()
     )
+
+
+@pytest.mark.asyncio
+async def test_concurrent_submissions_are_idempotent_and_succeed(
+    client: AsyncClient,
+    admin_token: str,
+    student_token: str,
+) -> None:
+    """Simultaneous concurrent submission requests must resolve gracefully without 500 errors."""
+    import asyncio
+
+    test_id, q_id = await create_published_test(client, admin_token)
+
+    start_res = await client.post(
+        f"/api/v1/tests/{test_id}/attempts",
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+    attempt_id = start_res.json()["data"]["id"]
+
+    # Answer question
+    await client.put(
+        f"/api/v1/attempts/{attempt_id}/answers/{q_id}",
+        json={"selected_answer": "A"},
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+
+    # Launch two concurrent submit requests simultaneously
+    sub1_coro = client.post(
+        f"/api/v1/attempts/{attempt_id}/submit",
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+    sub2_coro = client.post(
+        f"/api/v1/attempts/{attempt_id}/submit",
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+
+    res1, res2 = await asyncio.gather(sub1_coro, sub2_coro)
+
+    assert res1.status_code == 200
+    assert res2.status_code == 200
+    assert res1.json()["data"]["attempt_id"] == attempt_id
+    assert res2.json()["data"]["attempt_id"] == attempt_id
+    assert res1.json()["data"]["status"] == "SUBMITTED"
+    assert res2.json()["data"]["status"] == "SUBMITTED"

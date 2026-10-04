@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 from fastapi import HTTPException, Request, status
 
+from app.config import get_settings
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -87,7 +88,8 @@ def rate_limit(
     """
 
     async def _rate_limiter_dependency(request: Request) -> None:
-        if not global_rate_limiter.is_enabled:
+        settings = get_settings()
+        if not settings.RATE_LIMITING_ENABLED or not global_rate_limiter.is_enabled:
             return
 
         if exempt_paths and request.url.path in exempt_paths:

@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: testrank_prod_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-testrank}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password_in_prod}
+      POSTGRES_DB: ${POSTGRES_DB:-testrank_v2}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-testrank} -d ${POSTGRES_DB:-testrank_v2}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - testrank_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: testrank_prod_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "False"
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-testrank}:${POSTGRES_PASSWORD:-change_this_postgres_password_in_prod}@postgres:5432/${POSTGRES_DB:-testrank_v2}
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-secure-random-32-byte-secret-in-production}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      CSRF_PROTECTION_ENABLED: "True"
+      RATE_LIMITING_ENABLED: "True"
+      ADMIN_1_USERNAME: ${ADMIN_1_USERNAME:-admin_alpha}
+      ADMIN_1_PASSWORD_HASH: ${ADMIN_1_PASSWORD_HASH:-$argon2id$v=19$m=65536,t=3,p=4$ksBPNwFKeIX80fCPzviW3w$VwLJKljX+U/USU0CQSv34TKcts0AloIkvYrIlfImiKI}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - testrank_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: testrank_prod_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - testrank_internal
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  testrank_internal:
+    driver: bridge

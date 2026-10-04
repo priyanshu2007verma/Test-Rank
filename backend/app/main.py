@@ -138,7 +138,14 @@ def create_application() -> FastAPI:
             details=[],
             request_id=req_id,
         )
-        return JSONResponse(status_code=exc.status_code, content=error_resp.model_dump())
+        headers = dict(exc.headers or {})
+        if req_id and "X-Request-ID" not in headers:
+            headers["X-Request-ID"] = req_id
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=error_resp.model_dump(),
+            headers=headers,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):

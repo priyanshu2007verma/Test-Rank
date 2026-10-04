@@ -156,6 +156,7 @@ class Attempt(Base):
         UniqueConstraint(
             "student_id", "test_id", "attempt_number", name="uq_attempts_student_test_num"
         ),
+        Index("ix_attempts_student_test", "student_id", "test_id"),
         CheckConstraint(
             "status IN ('IN_PROGRESS', 'SUBMITTED', 'AUTO_SUBMITTED', 'EXPIRED', 'VOIDED')",
             name="chk_attempts_status",
@@ -346,6 +347,7 @@ class Result(Base):
     )
 
     __table_args__ = (
+        Index("ix_results_test_score", "test_id", "total_score"),
         CheckConstraint(
             "correct_count >= 0 AND incorrect_count >= 0 AND unanswered_count >= 0",
             name="chk_results_counts",

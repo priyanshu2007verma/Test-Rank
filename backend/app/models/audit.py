@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, String, Uuid
+from sqlalchemy import JSON, DateTime, Index, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -57,3 +57,5 @@ class AuditLog(Base):
         nullable=False,
         index=True,
     )
+
+    __table_args__ = (Index("ix_audit_logs_created_target", "created_at", "target_id"),)

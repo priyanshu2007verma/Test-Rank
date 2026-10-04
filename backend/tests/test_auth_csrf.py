@@ -249,6 +249,10 @@ def test_cookie_flags_in_production(monkeypatch):
     """Verify secure flag is set on cookies in production environment."""
 
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "a-very-long-and-secure-random-32-byte-token-for-prod")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://user:password@localhost:5432/testrank")
+    monkeypatch.setenv("ADMIN_1_USERNAME", "admin1")
+    monkeypatch.setenv("ADMIN_1_PASSWORD_HASH", "$argon2id$v=19$m=65536,t=3,p=4$somehash")
     prod_settings = Settings()
 
     # Mock get_settings to return production settings

@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     CSRF_PROTECTION_ENABLED: bool = Field(
         default=True, description="Enable or disable CSRF verification"
     )
+    RATE_LIMITING_ENABLED: bool = Field(default=True, description="Enable or disable rate limiting")
 
     # Fixed Admin Credentials (Phase 2 Placeholders)
     ADMIN_1_USERNAME: str = Field(default="", description="Admin 1 username")
@@ -82,6 +83,55 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         """Helper to check if running in production."""
         return self.ENVIRONMENT.lower() == "production"
+
+    @model_validator(mode="after")
+    def validate_production_configuration(self) -> "Settings":
+        """Strictly enforce security invariants in production environments."""
+        if self.is_production:
+            # 1. JWT Secret strength and placeholder check
+            default_placeholder = "change-me-to-a-secure-random-32-byte-secret-in-production"
+            weak_secrets = {"secret", "jwt-secret", "changeme", "admin", "testrank", "password"}
+            if (
+                not self.JWT_SECRET
+                or self.JWT_SECRET == default_placeholder
+                or self.JWT_SECRET.lower() in weak_secrets
+            ):
+                raise ValueError(
+                    "CRITICAL: JWT_SECRET must be set to a strong, random production secret (cannot use placeholder or weak defaults)."
+                )
+            if len(self.JWT_SECRET) < 32:
+                raise ValueError(
+                    "CRITICAL: JWT_SECRET must be at least 32 characters long in production."
+                )
+
+            # 2. Production Database Engine check
+            if self.DATABASE_URL.lower().startswith("sqlite"):
+                raise ValueError(
+                    "CRITICAL: SQLite is not permitted in production. A production-grade database (PostgreSQL) is required."
+                )
+
+            # 3. Fixed Admin Credentials check
+            has_admin = any(
+                bool(
+                    getattr(self, f"ADMIN_{i}_USERNAME")
+                    and getattr(self, f"ADMIN_{i}_PASSWORD_HASH")
+                )
+                for i in (1, 2, 3)
+            )
+            if not has_admin:
+                raise ValueError(
+                    "CRITICAL: At least one admin credential pair (ADMIN_1_USERNAME and ADMIN_1_PASSWORD_HASH) must be configured in production."
+                )
+
+            # 4. CSRF Protection check
+            if not self.CSRF_PROTECTION_ENABLED:
+                raise ValueError("CRITICAL: CSRF_PROTECTION_ENABLED cannot be False in production.")
+
+            # 5. Debug Mode check
+            if self.DEBUG:
+                raise ValueError("CRITICAL: DEBUG mode must be disabled in production.")
+
+        return self
 
 
 @lru_cache

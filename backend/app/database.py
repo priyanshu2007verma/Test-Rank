@@ -34,16 +34,25 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         settings = get_settings()
         connect_args = {}
+        engine_kwargs = {
+            "echo": settings.DEBUG,
+            "future": True,
+        }
 
-        # SQLite-specific connection arguments
+        # SQLite vs PostgreSQL connection & pool arguments
         if settings.DATABASE_URL.startswith("sqlite"):
             connect_args["check_same_thread"] = False
+        else:
+            # Production connection pooling for PostgreSQL / asyncpg
+            engine_kwargs["pool_pre_ping"] = True
+            engine_kwargs["pool_size"] = 10
+            engine_kwargs["max_overflow"] = 20
+            engine_kwargs["pool_recycle"] = 3600
 
         _engine = create_async_engine(
             settings.DATABASE_URL,
-            echo=settings.DEBUG,
-            future=True,
             connect_args=connect_args,
+            **engine_kwargs,
         )
     return _engine
 

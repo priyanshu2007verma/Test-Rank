@@ -28,6 +28,7 @@ from app.security.dependencies import (
     get_current_identity,
     require_authenticated,
 )
+from app.security.rate_limiter import rate_limit
 from app.services.auth_service import (
     AuthError,
     AuthService,
@@ -42,6 +43,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication & Identity"])
     status_code=status.HTTP_201_CREATED,
     summary="Student Self-Registration",
     description="Registers a new candidate account with unique username and hashed credentials.",
+    dependencies=[Depends(rate_limit(max_requests=60, window_seconds=60.0, scope="auth_register"))],
 )
 async def register_student(
     payload: RegisterRequest,
@@ -96,6 +98,7 @@ async def register_student(
     status_code=status.HTTP_200_OK,
     summary="Student Login",
     description="Authenticates candidate credentials and issues a stateless JWT.",
+    dependencies=[Depends(rate_limit(max_requests=60, window_seconds=60.0, scope="auth_login"))],
 )
 async def login_student(
     payload: LoginRequest,
@@ -150,6 +153,9 @@ async def login_student(
     status_code=status.HTTP_200_OK,
     summary="Administrator Login",
     description="Authenticates against the three configured administrator identities.",
+    dependencies=[
+        Depends(rate_limit(max_requests=30, window_seconds=60.0, scope="auth_admin_login"))
+    ],
 )
 async def login_admin(
     payload: AdminLoginRequest,

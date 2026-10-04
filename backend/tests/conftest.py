@@ -33,6 +33,7 @@ from app import models as _models  # noqa: F401 - Register models
 from app.config import get_settings
 from app.database import Base, get_engine
 from app.main import app as fastapi_app
+from app.security.rate_limiter import global_rate_limiter
 
 
 @pytest.fixture(autouse=True)
@@ -41,6 +42,14 @@ def reset_settings_cache():
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Ensure rate limiter counts do not bleed across test cases."""
+    global_rate_limiter.reset()
+    yield
+    global_rate_limiter.reset()
 
 
 @pytest.fixture(autouse=True)
