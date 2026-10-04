@@ -1,0 +1,20 @@
+{
+  "name": "testrank-v2",
+  "version": "1.0.0",
+  "description": "> **High-Integrity Online Assessment & Evaluation Platform**  \r > **Current Status:** `PHASE 4B — ATTEMPT LIFECYCLE & ASSESSMENT DELIVERY ENGINE COMPLETE` (Greenfield Project)",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.3",
+    "tailwindcss": "^4.3.3"
+  }
+}
