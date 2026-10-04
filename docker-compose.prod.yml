@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-testrank}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password_in_prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-testrank_v2}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -29,13 +29,17 @@ services:
     environment:
       ENVIRONMENT: production
       DEBUG: "False"
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-testrank}:${POSTGRES_PASSWORD:-change_this_postgres_password_in_prod}@postgres:5432/${POSTGRES_DB:-testrank_v2}
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-secure-random-32-byte-secret-in-production}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-testrank}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-testrank_v2}
+      JWT_SECRET: ${JWT_SECRET}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
       CSRF_PROTECTION_ENABLED: "True"
       RATE_LIMITING_ENABLED: "True"
-      ADMIN_1_USERNAME: ${ADMIN_1_USERNAME:-admin_alpha}
-      ADMIN_1_PASSWORD_HASH: ${ADMIN_1_PASSWORD_HASH:-$argon2id$v=19$m=65536,t=3,p=4$ksBPNwFKeIX80fCPzviW3w$VwLJKljX+U/USU0CQSv34TKcts0AloIkvYrIlfImiKI}
+      ADMIN_1_USERNAME: ${ADMIN_1_USERNAME}
+      ADMIN_1_PASSWORD_HASH: ${ADMIN_1_PASSWORD_HASH}
+      ADMIN_2_USERNAME: ${ADMIN_2_USERNAME:-}
+      ADMIN_2_PASSWORD_HASH: ${ADMIN_2_PASSWORD_HASH:-}
+      ADMIN_3_USERNAME: ${ADMIN_3_USERNAME:-}
+      ADMIN_3_PASSWORD_HASH: ${ADMIN_3_PASSWORD_HASH:-}
     ports:
       - "8000:8000"
     healthcheck:

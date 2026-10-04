@@ -26,10 +26,10 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-# Virtual environments
+# Environment and secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 venv/
 .venv/
 ENV/
