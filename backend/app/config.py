@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -33,6 +33,18 @@ class Settings(BaseSettings):
         default="sqlite+aiosqlite:///./testrank_dev.db",
         description="Async SQLAlchemy database connection string",
     )
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        """Normalize database connection URLs to use asyncpg driver for PostgreSQL."""
+        if isinstance(v, str):
+            v_stripped = v.strip()
+            if v_stripped.startswith("postgres://"):
+                return "postgresql+asyncpg://" + v_stripped[len("postgres://") :]
+            if v_stripped.startswith("postgresql://"):
+                return "postgresql+asyncpg://" + v_stripped[len("postgresql://") :]
+        return v
 
     # CORS
     ALLOWED_ORIGINS: str = Field(
