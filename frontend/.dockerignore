@@ -1,0 +1,37 @@
+# Dependencies & local package caches
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Next.js build output & caches
+.next
+out
+build
+tsconfig.tsbuildinfo
+
+# Source control & IDEs
+.git
+.gitignore
+.vscode
+.idea
+
+# Test & coverage artifacts
+coverage
+tests
+
+# Logs
+*.log
+
+# Environment variables & secrets
+.env
+.env.*
+
+# Docker configuration files
+Dockerfile*
+docker-compose*.yml
+
+# OS metadata
+.DS_Store
+Thumbs.db

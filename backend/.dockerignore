@@ -1,0 +1,49 @@
+# Virtual environments
+.venv
+venv
+ENV
+env
+
+# Bytecode & Python cache
+__pycache__
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+
+# Testing, linting, & coverage caches
+.pytest_cache
+.ruff_cache
+.mypy_cache
+coverage
+.coverage
+htmlcov
+.coverage.*
+
+# Version control & IDEs
+.git
+.gitignore
+.vscode
+.idea
+
+# Logs
+*.log
+
+# Environment variables & secrets
+.env
+.env.*
+
+# Local development artifacts & databases
+tests
+*.db
+*.sqlite3
+postgres-data
+
+# Docker configuration files
+Dockerfile*
+docker-compose*.yml
+
+# OS metadata
+.DS_Store
+Thumbs.db
