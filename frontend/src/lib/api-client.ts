@@ -49,8 +49,8 @@ export class ApiClientError extends Error {
     this.details = details;
   }
 }
-function resolveApiBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+export function resolveApiBaseUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
   if (envUrl) {
     return envUrl;
   }
@@ -62,7 +62,18 @@ function resolveApiBaseUrl(): string {
   return "http://localhost:8000";
 }
 
-const API_BASE_URL = resolveApiBaseUrl();
+export function normalizeApiPath(path: string): string {
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  if (cleanPath.startsWith("/api/v1/")) {
+    return cleanPath.slice("/api/v1".length);
+  }
+  if (cleanPath === "/api/v1") {
+    return "";
+  }
+  return cleanPath;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * Execute an HTTP request against the TestRank V2 API.
@@ -75,8 +86,9 @@ export async function apiClient<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${API_BASE_URL}/api/v1${normalizedPath}`;
+  const baseUrl = resolveApiBaseUrl();
+  const normalizedPath = normalizeApiPath(path);
+  const url = `${baseUrl}/api/v1${normalizedPath}`;
 
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type")) {
@@ -98,6 +110,36 @@ export async function apiClient<T>(
       ...options,
       headers,
     });
+
+    const contentType = response.headers.get("content-type") || "";
+    const isJson = contentType.toLowerCase().includes("application/json");
+
+    if (!isJson) {
+      let preview = "";
+      try {
+        const text = await response.text();
+        preview = text
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 120);
+      } catch {
+        // Fallback if reading text fails
+      }
+
+      const mimeType = contentType.split(";")[0].trim() || "unknown";
+      const message = `Server returned unexpected ${response.status} response (${mimeType})${
+        preview ? `: ${preview}` : ""
+      }`;
+
+      throw new ApiClientError(
+        message,
+        `HTTP_${response.status}`,
+        response.status,
+        undefined,
+        preview ? [preview] : []
+      );
+    }
 
     const payload: ApiResponse<T> = await response.json();
 
