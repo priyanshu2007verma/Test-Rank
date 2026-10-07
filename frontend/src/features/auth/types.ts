@@ -41,5 +41,10 @@ export interface AuthResponseData {
   access_token: string;
   token_type: string;
   expires_in: number;
+  csrf_token: string;
   user: UserProfile;
+}
+
+export interface CsrfResponseData {
+  csrf_token: string;
 }

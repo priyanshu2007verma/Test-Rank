@@ -52,6 +52,7 @@ def create_application() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID", "X-CSRF-Token"],
     )
 
     # 2. Request Correlation ID & Access Logging Middleware

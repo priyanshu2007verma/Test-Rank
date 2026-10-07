@@ -119,6 +119,33 @@ async def test_cookie_authenticated_post_with_missing_header_is_rejected(
 
 
 @pytest.mark.asyncio
+async def test_cookie_authenticated_post_with_invalid_or_blank_csrf_header_is_rejected(
+    client: AsyncClient, student_session: tuple[str, str]
+):
+    """Verify cookie-authenticated POST with blank, whitespace, or invalid CSRF header returns 403."""
+    access_token, csrf_token = student_session
+    client.cookies.set("tr_session", access_token)
+    client.cookies.set("tr_csrf", csrf_token)
+
+    # 1. Empty header string
+    res_empty = await client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": ""})
+    assert res_empty.status_code == 403
+    assert res_empty.json()["error"]["code"] == "CSRF_VERIFICATION_FAILED"
+
+    # 2. Whitespace-only header string
+    res_spaces = await client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": "   "})
+    assert res_spaces.status_code == 403
+    assert res_spaces.json()["error"]["code"] == "CSRF_VERIFICATION_FAILED"
+
+    # 3. Invalid malformed token
+    res_malformed = await client.post(
+        "/api/v1/auth/logout", headers={"X-CSRF-Token": "invalid!@#$%"}
+    )
+    assert res_malformed.status_code == 403
+    assert res_malformed.json()["error"]["code"] == "CSRF_VERIFICATION_FAILED"
+
+
+@pytest.mark.asyncio
 async def test_cookie_authenticated_post_with_valid_csrf_succeeds(
     client: AsyncClient, student_session: tuple[str, str]
 ):

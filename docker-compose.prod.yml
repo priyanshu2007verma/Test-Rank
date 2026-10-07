@@ -34,7 +34,7 @@ services:
       ENVIRONMENT: production
       DEBUG: "False"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-testrank}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-testrank_v2}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,https://miraculous-wonder-production-9654.up.railway.app}
       CSRF_PROTECTION_ENABLED: "True"
       RATE_LIMITING_ENABLED: "True"
     ports:

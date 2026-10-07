@@ -95,7 +95,7 @@ export async function apiClient<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  // Inject double-submit CSRF token header for mutating requests when cookie exists
+  // Inject double-submit CSRF token header for mutating requests when token is available (in-memory or cookie)
   const method = (options.method || "GET").toUpperCase();
   if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
     const csrfToken = getCsrfToken();

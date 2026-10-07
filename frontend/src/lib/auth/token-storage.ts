@@ -15,10 +15,37 @@
 export const CSRF_COOKIE_NAME = "tr_csrf";
 
 /**
- * Retrieve the current CSRF token from browser cookies.
- * Returns null in SSR environments or if the cookie is not set.
+ * In-memory runtime storage for the CSRF token.
+ * Necessary for cross-origin deployments where the backend domain cookie (tr_csrf)
+ * cannot be read by JavaScript on the frontend domain via document.cookie.
+ * Strictly held in JavaScript memory; NEVER written to localStorage or sessionStorage.
+ */
+let inMemoryCsrfToken: string | null = null;
+
+/**
+ * Set the in-memory CSRF token received from authentication or CSRF refresh endpoints.
+ */
+export function setCsrfToken(token: string | null): void {
+  inMemoryCsrfToken = token && typeof token === "string" ? token.trim() : null;
+}
+
+/**
+ * Clear the in-memory CSRF token upon logout or session invalidation.
+ */
+export function clearCsrfToken(): void {
+  inMemoryCsrfToken = null;
+}
+
+/**
+ * Retrieve the current CSRF token.
+ * Prioritizes the in-memory runtime token (required for cross-origin production deployments),
+ * falling back to document.cookie in same-origin environments.
+ * Returns null in SSR environments or if no token is available.
  */
 export function getCsrfToken(): string | null {
+  if (inMemoryCsrfToken) {
+    return inMemoryCsrfToken;
+  }
   if (typeof document === "undefined") {
     return null;
   }

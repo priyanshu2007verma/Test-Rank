@@ -3,11 +3,13 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import {
   getCurrentUser,
+  fetchCsrfToken,
   loginAdmin as apiLoginAdmin,
   loginStudent as apiLoginStudent,
   registerStudent as apiRegisterStudent,
   logout as apiLogout,
 } from "./auth-service";
+import { clearCsrfToken } from "@/lib/auth/token-storage";
 import type {
   AdminLoginCredentials,
   LoginCredentials,
@@ -43,8 +45,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const current = await getCurrentUser();
       setUser(current);
+      // Restore the in-memory CSRF token across page reloads for active sessions
+      if (current) {
+        try {
+          await fetchCsrfToken();
+        } catch {
+          // Non-fatal if CSRF endpoint fails during background initialization
+        }
+      }
     } catch {
       setUser(null);
+      clearCsrfToken();
     } finally {
       setIsLoading(false);
     }
@@ -89,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiLogout();
     } finally {
       setUser(null);
+      clearCsrfToken();
     }
   }, []);
 
