@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -48,7 +49,7 @@ class Settings(BaseSettings):
 
     # CORS
     ALLOWED_ORIGINS: str = Field(
-        default="http://localhost:3000,http://127.0.0.1:3000",
+        default="http://localhost:3000,http://127.0.0.1:3000,https://miraculous-wonder-production-9654.up.railway.app",
         description="Comma-separated list of allowed CORS origins",
     )
 
@@ -70,6 +71,25 @@ class Settings(BaseSettings):
         default=True, description="Enable or disable CSRF verification"
     )
     RATE_LIMITING_ENABLED: bool = Field(default=True, description="Enable or disable rate limiting")
+    COOKIE_SAMESITE: str | None = Field(
+        default=None,
+        description="Explicit SameSite cookie policy ('lax', 'strict', 'none'). If None, dynamically resolved.",
+    )
+    COOKIE_SECURE: bool | None = Field(
+        default=None,
+        description="Explicit Secure cookie policy. If None, dynamically resolved based on environment.",
+    )
+
+    @field_validator("COOKIE_SAMESITE", mode="before")
+    @classmethod
+    def validate_cookie_samesite(cls, v: str | None) -> str | None:
+        """Validate explicit COOKIE_SAMESITE setting if provided."""
+        if v is not None and isinstance(v, str) and v.strip():
+            normalized = v.strip().lower()
+            if normalized not in ("lax", "strict", "none"):
+                raise ValueError("COOKIE_SAMESITE must be one of: 'lax', 'strict', 'none'")
+            return normalized
+        return None
 
     # Fixed Admin Credentials (Phase 2 Placeholders)
     ADMIN_1_USERNAME: str = Field(default="", description="Admin 1 username")
@@ -89,12 +109,41 @@ class Settings(BaseSettings):
         """Parse comma-delimited ALLOWED_ORIGINS into a clean list of origins."""
         if not self.ALLOWED_ORIGINS:
             return []
-        return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.ALLOWED_ORIGINS.split(",")
+            if origin.strip()
+        ]
 
     @property
     def is_production(self) -> bool:
         """Helper to check if running in production."""
         return self.ENVIRONMENT.lower() == "production"
+
+    @property
+    def cookie_samesite(self) -> Literal["lax", "strict", "none"]:
+        """Resolve SameSite attribute for session and CSRF cookies.
+
+        Production defaults to 'none' for cross-site cookie transmission between
+        distinct frontend and backend domains. Local development defaults to 'lax'.
+        Can be explicitly overridden via the COOKIE_SAMESITE environment variable.
+        """
+        if self.COOKIE_SAMESITE:
+            normalized = self.COOKIE_SAMESITE.strip().lower()
+            if normalized in ("lax", "strict", "none"):
+                return normalized  # type: ignore[return-value]
+        return "none" if self.is_production else "lax"
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Resolve Secure attribute for session and CSRF cookies.
+
+        Defaults to True in production (required for SameSite=None) and
+        False in development. Can be explicitly overridden via COOKIE_SECURE.
+        """
+        if self.COOKIE_SECURE is not None:
+            return self.COOKIE_SECURE
+        return self.is_production
 
     @model_validator(mode="after")
     def validate_production_configuration(self) -> "Settings":
@@ -142,6 +191,12 @@ class Settings(BaseSettings):
             # 5. Debug Mode check
             if self.DEBUG:
                 raise ValueError("CRITICAL: DEBUG mode must be disabled in production.")
+
+            # 6. Cookie Security Invariants
+            if self.cookie_samesite == "none" and not self.cookie_secure:
+                raise ValueError(
+                    "CRITICAL: SameSite=None cookies must have Secure=True in production."
+                )
 
         return self
 

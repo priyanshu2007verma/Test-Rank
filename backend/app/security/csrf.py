@@ -39,15 +39,20 @@ def set_session_cookie(response: Response, token: str, expires_in: int) -> None:
         expires=expires_in,
         path="/",
         httponly=True,
-        samesite="lax",
-        secure=settings.is_production,
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
     )
 
 
 def delete_session_cookie(response: Response) -> None:
     """Delete the authentication session cookie."""
     settings = get_settings()
-    response.delete_cookie(key=settings.SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(
+        key=settings.SESSION_COOKIE_NAME,
+        path="/",
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
+    )
 
 
 def set_csrf_cookie(response: Response, csrf_token: str, max_age: int | None = None) -> None:
@@ -65,12 +70,17 @@ def set_csrf_cookie(response: Response, csrf_token: str, max_age: int | None = N
         expires=duration,
         path="/",
         httponly=False,
-        samesite="lax",
-        secure=settings.is_production,
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
     )
 
 
 def delete_csrf_cookie(response: Response) -> None:
     """Delete the CSRF token cookie."""
     settings = get_settings()
-    response.delete_cookie(key=settings.CSRF_COOKIE_NAME, path="/")
+    response.delete_cookie(
+        key=settings.CSRF_COOKIE_NAME,
+        path="/",
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
+    )

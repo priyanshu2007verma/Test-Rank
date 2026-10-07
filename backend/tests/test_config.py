@@ -118,3 +118,42 @@ def test_production_rejects_debug_true():
     with patch.dict(os.environ, env):
         with pytest.raises(ValidationError, match="DEBUG mode must be disabled"):
             Settings()
+
+
+def test_cookie_settings_defaults():
+    """Verify default cookie settings in development."""
+    settings = Settings()
+    assert settings.cookie_samesite == "lax"
+    assert settings.cookie_secure is False
+
+
+def test_cookie_settings_production():
+    """Verify cookie settings default to SameSite=None and Secure=True in production."""
+    with patch.dict(os.environ, VALID_PROD_ENV):
+        settings = Settings()
+        assert settings.cookie_samesite == "none"
+        assert settings.cookie_secure is True
+
+
+def test_cookie_settings_explicit_override():
+    """Verify explicit override of cookie settings."""
+    with patch.dict(os.environ, {"COOKIE_SAMESITE": "strict", "COOKIE_SECURE": "true"}):
+        settings = Settings()
+        assert settings.cookie_samesite == "strict"
+        assert settings.cookie_secure is True
+
+
+def test_cookie_samesite_validation_rejects_invalid():
+    """Verify that invalid COOKIE_SAMESITE raises ValidationError."""
+    with patch.dict(os.environ, {"COOKIE_SAMESITE": "invalid_value"}):
+        with pytest.raises(ValidationError, match="COOKIE_SAMESITE must be one of"):
+            Settings()
+
+
+def test_production_rejects_samesite_none_without_secure():
+    """Verify that SameSite=None without Secure=True is rejected in production."""
+    env = dict(VALID_PROD_ENV)
+    env["COOKIE_SECURE"] = "False"
+    with patch.dict(os.environ, env):
+        with pytest.raises(ValidationError, match="SameSite=None cookies must have Secure=True"):
+            Settings()

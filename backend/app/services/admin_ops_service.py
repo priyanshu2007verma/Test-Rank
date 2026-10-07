@@ -956,8 +956,8 @@ class AdminOperationsService:
             "csrf_cookie_name": cfg.CSRF_COOKIE_NAME,
             "csrf_header_name": cfg.CSRF_HEADER_NAME,
             "csrf_protection_enabled": cfg.CSRF_PROTECTION_ENABLED,
-            "cookie_secure": cfg.is_production,
-            "cookie_samesite": "lax",
+            "cookie_secure": cfg.cookie_secure,
+            "cookie_samesite": cfg.cookie_samesite,
             "cookie_httponly": True,
         }
 

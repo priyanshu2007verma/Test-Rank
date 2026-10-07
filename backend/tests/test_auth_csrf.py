@@ -246,7 +246,7 @@ async def test_login_and_register_do_not_require_prior_csrf(client: AsyncClient)
 
 
 def test_cookie_flags_in_production(monkeypatch):
-    """Verify secure flag is set on cookies in production environment."""
+    """Verify SameSite=None and Secure flags are set on cookies in production environment."""
 
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("JWT_SECRET", "a-very-long-and-secure-random-32-byte-token-for-prod")
@@ -268,12 +268,92 @@ def test_cookie_flags_in_production(monkeypatch):
     session_cookie_header = next(c for c in raw_cookies if "tr_session" in c)
     csrf_cookie_header = next(c for c in raw_cookies if "tr_csrf" in c)
 
-    # Session cookie must have HttpOnly, SameSite=Lax, and Secure
+    # Session cookie must have HttpOnly, SameSite=None, Secure, Path=/, and Max-Age=3600
+    assert "httponly" in session_cookie_header.lower()
+    assert "samesite=none" in session_cookie_header.lower()
+    assert "secure" in session_cookie_header.lower()
+    assert "path=/" in session_cookie_header.lower()
+    assert "max-age=3600" in session_cookie_header.lower()
+
+    # CSRF cookie must have SameSite=None, Secure, Path=/, Max-Age=3600, but NOT HttpOnly
+    assert "httponly" not in csrf_cookie_header.lower()
+    assert "samesite=none" in csrf_cookie_header.lower()
+    assert "secure" in csrf_cookie_header.lower()
+    assert "path=/" in csrf_cookie_header.lower()
+    assert "max-age=3600" in csrf_cookie_header.lower()
+
+
+def test_cookie_flags_in_development(monkeypatch):
+    """Verify local development preserves SameSite=Lax and Secure=False."""
+    import app.security.csrf as csrf_module
+
+    dev_settings = Settings()
+    monkeypatch.setattr(csrf_module, "get_settings", lambda: dev_settings)
+
+    resp = Response()
+    set_session_cookie(resp, "dev_session_token", 3600)
+    set_csrf_cookie(resp, "dev_csrf_token", 3600)
+
+    raw_cookies = resp.headers.getlist("set-cookie")
+    session_cookie_header = next(c for c in raw_cookies if "tr_session" in c)
+    csrf_cookie_header = next(c for c in raw_cookies if "tr_csrf" in c)
+
+    # Session cookie in development
     assert "httponly" in session_cookie_header.lower()
     assert "samesite=lax" in session_cookie_header.lower()
-    assert "secure" in session_cookie_header.lower()
+    assert "secure" not in session_cookie_header.lower()
 
-    # CSRF cookie must have SameSite=Lax and Secure, but NOT HttpOnly
+    # CSRF cookie in development
     assert "httponly" not in csrf_cookie_header.lower()
     assert "samesite=lax" in csrf_cookie_header.lower()
-    assert "secure" in csrf_cookie_header.lower()
+    assert "secure" not in csrf_cookie_header.lower()
+
+
+def test_cookie_flags_with_explicit_override(monkeypatch):
+    """Verify explicit COOKIE_SAMESITE override is honored."""
+    monkeypatch.setenv("COOKIE_SAMESITE", "strict")
+    override_settings = Settings()
+
+    import app.security.csrf as csrf_module
+
+    monkeypatch.setattr(csrf_module, "get_settings", lambda: override_settings)
+
+    resp = Response()
+    set_session_cookie(resp, "token", 3600)
+    set_csrf_cookie(resp, "csrf", 3600)
+
+    raw_cookies = resp.headers.getlist("set-cookie")
+    session_header = next(c for c in raw_cookies if "tr_session" in c)
+    csrf_header = next(c for c in raw_cookies if "tr_csrf" in c)
+
+    assert "samesite=strict" in session_header.lower()
+    assert "samesite=strict" in csrf_header.lower()
+
+
+def test_cookie_deletion_flags_in_production(monkeypatch):
+    """Verify cookie deletion headers match production SameSite and Secure flags."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "a-very-long-and-secure-random-32-byte-token-for-prod")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://user:password@localhost:5432/testrank")
+    monkeypatch.setenv("ADMIN_1_USERNAME", "admin1")
+    monkeypatch.setenv("ADMIN_1_PASSWORD_HASH", "$argon2id$v=19$m=65536,t=3,p=4$somehash")
+    prod_settings = Settings()
+
+    import app.security.csrf as csrf_module
+
+    monkeypatch.setattr(csrf_module, "get_settings", lambda: prod_settings)
+
+    resp = Response()
+    from app.security.csrf import delete_csrf_cookie, delete_session_cookie
+
+    delete_session_cookie(resp)
+    delete_csrf_cookie(resp)
+
+    raw_cookies = resp.headers.getlist("set-cookie")
+    session_del = next(c for c in raw_cookies if "tr_session" in c)
+    csrf_del = next(c for c in raw_cookies if "tr_csrf" in c)
+
+    assert "samesite=none" in session_del.lower()
+    assert "secure" in session_del.lower()
+    assert "samesite=none" in csrf_del.lower()
+    assert "secure" in csrf_del.lower()
