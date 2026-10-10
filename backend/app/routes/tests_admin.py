@@ -98,17 +98,17 @@ async def list_tests(
 
     if difficulty and difficulty.upper() not in ("EASY", "MEDIUM", "HARD", "MIXED"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="difficulty must be one of 'EASY', 'MEDIUM', 'HARD', or 'MIXED'.",
         )
     if status_filter and status_filter.upper() not in ("DRAFT", "PUBLISHED", "CLOSED"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="status must be one of 'DRAFT', 'PUBLISHED', or 'CLOSED'.",
         )
     if sort_order.lower() not in ("asc", "desc"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="sort_order must be 'asc' or 'desc'.",
         )
 
@@ -125,7 +125,7 @@ async def list_tests(
         )
     except InvalidSortFieldError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
 
@@ -517,7 +517,7 @@ async def publish_test(
         ) from exc
     except TestPublishValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"message": exc.message, "errors": exc.errors},
         ) from exc
 

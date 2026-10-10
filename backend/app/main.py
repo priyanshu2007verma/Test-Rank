@@ -168,7 +168,7 @@ def create_application() -> FastAPI:
             request_id=req_id,
         )
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=error_resp.model_dump(),
         )
 

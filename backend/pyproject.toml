@@ -60,6 +60,9 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
+markers = [
+    "postgres: tests requiring dedicated PostgreSQL database connection",
+]
 filterwarnings = [
     "ignore::DeprecationWarning",
 ]

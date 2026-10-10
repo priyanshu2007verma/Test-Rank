@@ -49,17 +49,62 @@ export class ApiClientError extends Error {
     this.details = details;
   }
 }
-export function resolveApiBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
-  if (envUrl) {
-    return envUrl;
+export function validateAndResolveApiBaseUrl(
+  rawUrl?: string,
+  nodeEnv: string = process.env.NODE_ENV || "development"
+): string {
+  const isProd = nodeEnv === "production";
+  const trimmed = rawUrl?.trim();
+
+  if (isProd) {
+    if (!trimmed) {
+      throw new Error(
+        "CRITICAL: NEXT_PUBLIC_API_BASE_URL is required in production builds. " +
+          "Configure a valid HTTPS backend URL (e.g., https://miraculous-wonder-production-9654.up.railway.app)."
+      );
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error(
+        `CRITICAL: NEXT_PUBLIC_API_BASE_URL is malformed ('${trimmed}'). Must be a valid absolute URL.`
+      );
+    }
+
+    if (parsed.protocol !== "https:") {
+      throw new Error(
+        `CRITICAL: NEXT_PUBLIC_API_BASE_URL must use 'https://' protocol in production (received '${parsed.protocol}//').`
+      );
+    }
+
+    return trimmed.replace(/\/+$/, "");
   }
-  // In production, do not fall back to localhost:8000 (which fails in end-user browsers).
-  // Default to empty string (same-origin relative URL) so reverse proxies route correctly.
-  if (process.env.NODE_ENV === "production") {
-    return "";
+
+  // Development / Test behavior
+  if (trimmed) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("Invalid protocol");
+      }
+      return trimmed.replace(/\/+$/, "");
+    } catch {
+      throw new Error(
+        `CRITICAL: NEXT_PUBLIC_API_BASE_URL is malformed ('${trimmed}'). Must be a valid URL.`
+      );
+    }
   }
+
   return "http://localhost:8000";
+}
+
+export function resolveApiBaseUrl(): string {
+  return validateAndResolveApiBaseUrl(
+    process.env.NEXT_PUBLIC_API_BASE_URL,
+    process.env.NODE_ENV
+  );
 }
 
 export function normalizeApiPath(path: string): string {
@@ -73,7 +118,10 @@ export function normalizeApiPath(path: string): string {
   return cleanPath;
 }
 
-export const API_BASE_URL = resolveApiBaseUrl();
+export const getApiBaseUrl = resolveApiBaseUrl;
+export const API_BASE_URL = typeof process !== "undefined" && process.env.NODE_ENV !== "production"
+  ? (process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "http://localhost:8000")
+  : (process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "");
 
 /**
  * Execute an HTTP request against the TestRank V2 API.

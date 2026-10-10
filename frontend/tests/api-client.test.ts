@@ -4,6 +4,7 @@ import {
   apiClient,
   ApiClientError,
   resolveApiBaseUrl,
+  validateAndResolveApiBaseUrl,
   normalizeApiPath,
 } from "../src/lib/api-client";
 
@@ -195,5 +196,65 @@ describe("Frontend API Client Hardening & Base URL Resolution", () => {
 
     await apiClient("/auth/me");
     assert.equal(capturedInit?.credentials, "include");
+  });
+
+  describe("Task A: Production API Configuration Enforcement", () => {
+    it("rejects missing NEXT_PUBLIC_API_BASE_URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl(undefined, "production"),
+        (err: Error) => {
+          assert.match(err.message, /NEXT_PUBLIC_API_BASE_URL is required in production/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects empty or whitespace-only NEXT_PUBLIC_API_BASE_URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("   ", "production"),
+        (err: Error) => {
+          assert.match(err.message, /NEXT_PUBLIC_API_BASE_URL is required in production/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects malformed URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("not-a-url", "production"),
+        (err: Error) => {
+          assert.match(err.message, /malformed/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects HTTP (non-HTTPS) protocol in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("http://miraculous-wonder-production-9654.up.railway.app", "production"),
+        (err: Error) => {
+          assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+          return true;
+        }
+      );
+    });
+
+    it("accepts valid HTTPS URL in production and strips trailing slashes", () => {
+      const resolved = validateAndResolveApiBaseUrl(
+        "https://miraculous-wonder-production-9654.up.railway.app///",
+        "production"
+      );
+      assert.equal(resolved, "https://miraculous-wonder-production-9654.up.railway.app");
+    });
+
+    it("preserves localhost default in development when unset", () => {
+      const resolved = validateAndResolveApiBaseUrl(undefined, "development");
+      assert.equal(resolved, "http://localhost:8000");
+    });
+
+    it("preserves custom HTTP URL in development", () => {
+      const resolved = validateAndResolveApiBaseUrl("http://127.0.0.1:8000/", "development");
+      assert.equal(resolved, "http://127.0.0.1:8000");
+    });
   });
 });
