@@ -34,6 +34,30 @@ class Settings(BaseSettings):
         default="sqlite+aiosqlite:///./testrank_dev.db",
         description="Async SQLAlchemy database connection string",
     )
+    DB_POOL_SIZE: int = Field(
+        default=5,
+        description="SQLAlchemy connection pool base size per worker process",
+    )
+    DB_MAX_OVERFLOW: int = Field(
+        default=5,
+        description="SQLAlchemy maximum temporary overflow connections per worker process",
+    )
+    DB_POOL_RECYCLE: int = Field(
+        default=3600,
+        description="SQLAlchemy connection recycle timeout in seconds",
+    )
+    DB_POOL_PRE_PING: bool = Field(
+        default=True,
+        description="SQLAlchemy pool pre-ping test to discard stale connections",
+    )
+    DB_STATEMENT_CACHE_SIZE: int = Field(
+        default=0,
+        description="Prepared statement cache size for asyncpg/PgBouncer (0 disables caching for transaction pooling)",
+    )
+    WEB_CONCURRENCY: int = Field(
+        default=1,
+        description="Uvicorn web worker concurrency count per container instance",
+    )
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

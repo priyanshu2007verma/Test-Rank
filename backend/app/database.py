@@ -43,11 +43,17 @@ def get_engine() -> AsyncEngine:
         if settings.DATABASE_URL.startswith("sqlite"):
             connect_args["check_same_thread"] = False
         else:
-            # Production connection pooling for PostgreSQL / asyncpg
-            engine_kwargs["pool_pre_ping"] = True
-            engine_kwargs["pool_size"] = 10
-            engine_kwargs["max_overflow"] = 20
-            engine_kwargs["pool_recycle"] = 3600
+            # PostgreSQL / asyncpg connection pooling and PgBouncer compatibility
+            engine_kwargs["pool_pre_ping"] = settings.DB_POOL_PRE_PING
+            engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
+            engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+            engine_kwargs["pool_recycle"] = settings.DB_POOL_RECYCLE
+
+            # Neon transaction pooling (PgBouncer) requires prepared statement caching disabled.
+            # - prepared_statement_cache_size: passed to SQLAlchemy's asyncpg dialect wrapper
+            # - statement_cache_size: passed to underlying asyncpg driver connection
+            connect_args["prepared_statement_cache_size"] = settings.DB_STATEMENT_CACHE_SIZE
+            connect_args["statement_cache_size"] = settings.DB_STATEMENT_CACHE_SIZE
 
         _engine = create_async_engine(
             settings.DATABASE_URL,
