@@ -54,22 +54,30 @@ export function validateAndResolveApiBaseUrl(
   nodeEnv: string = process.env.NODE_ENV || "development"
 ): string {
   const isProd = nodeEnv === "production";
-  const trimmed = rawUrl?.trim();
+  const trimmed = rawUrl !== undefined ? rawUrl.trim() : undefined;
 
   if (isProd) {
-    if (!trimmed) {
+    if (rawUrl === undefined || rawUrl.trim() === "") {
       throw new Error(
         "CRITICAL: NEXT_PUBLIC_API_BASE_URL is required in production builds. " +
-          "Configure a valid HTTPS backend URL (e.g., https://miraculous-wonder-production-9654.up.railway.app)."
+          "Configure a valid HTTPS backend URL (e.g., https://miraculous-wonder-production-9654.up.railway.app) " +
+          "or same-origin proxy path (e.g. '/api' or '/')."
       );
+    }
+
+    const cleanTrimmed = rawUrl.trim();
+
+    // Explicit same-origin proxy configurations
+    if (cleanTrimmed === "/" || cleanTrimmed === "/api" || cleanTrimmed === "/api/") {
+      return "";
     }
 
     let parsed: URL;
     try {
-      parsed = new URL(trimmed);
+      parsed = new URL(cleanTrimmed);
     } catch {
       throw new Error(
-        `CRITICAL: NEXT_PUBLIC_API_BASE_URL is malformed ('${trimmed}'). Must be a valid absolute URL.`
+        `CRITICAL: NEXT_PUBLIC_API_BASE_URL is malformed ('${cleanTrimmed}'). Must be a valid absolute HTTPS URL or same-origin proxy.`
       );
     }
 
@@ -85,11 +93,14 @@ export function validateAndResolveApiBaseUrl(
       );
     }
 
-    return trimmed.replace(/\/+$/, "");
+    return cleanTrimmed.replace(/\/+$/, "");
   }
 
   // Development / Test behavior
   if (trimmed) {
+    if (trimmed === "/" || trimmed === "/api" || trimmed === "/api/") {
+      return "";
+    }
     try {
       const parsed = new URL(trimmed);
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

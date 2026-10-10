@@ -273,6 +273,66 @@ describe("Frontend API Client Hardening & Base URL Resolution", () => {
       }
     });
 
+    it("accepts same-origin proxy configurations in production and resolves to relative base", () => {
+      // '/' and '/api' and '/api/' designate same-origin relative base
+      assert.equal(validateAndResolveApiBaseUrl("/", "production"), "");
+      assert.equal(validateAndResolveApiBaseUrl("/api", "production"), "");
+      assert.equal(validateAndResolveApiBaseUrl("/api/", "production"), "");
+    });
+
+    it("constructs clean same-origin /api/v1/... endpoints without duplicate /api prefixes", async () => {
+      // Test when NEXT_PUBLIC_API_BASE_URL is set to "/" or "/api"
+      const proxyConfigs = ["/", "/api"];
+
+      for (const config of proxyConfigs) {
+        process.env.NEXT_PUBLIC_API_BASE_URL = config;
+        const capturedUrls: string[] = [];
+
+        global.fetch = (async (url: string | URL | Request) => {
+          capturedUrls.push(String(url));
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: { status: "ok" },
+              error: null,
+              meta: { timestamp: new Date().toISOString(), request_id: "req-clean" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }) as any;
+
+        // 1. Auth me endpoint
+        await apiClient("/auth/me");
+        assert.equal(
+          capturedUrls[0],
+          "/api/v1/auth/me",
+          `Expected /api/v1/auth/me for config='${config}', got ${capturedUrls[0]}`
+        );
+
+        // 2. Assessment endpoint
+        await apiClient("/assessments/123/questions");
+        assert.equal(
+          capturedUrls[1],
+          "/api/v1/assessments/123/questions",
+          `Expected /api/v1/assessments/123/questions for config='${config}', got ${capturedUrls[1]}`
+        );
+
+        // 3. Trailing slash in input path
+        await apiClient("/auth/register/");
+        assert.equal(
+          capturedUrls[2],
+          "/api/v1/auth/register/",
+          `Expected /api/v1/auth/register/ for config='${config}', got ${capturedUrls[2]}`
+        );
+
+        // 4. Verify no accidental /api/api/v1 path occurred
+        assert.ok(
+          !capturedUrls.some((u) => u.includes("/api/api/v1")),
+          `Duplicate /api/api/v1 detected in captured URLs for config='${config}': ${capturedUrls.join(", ")}`
+        );
+      }
+    });
+
     it("still rejects insecure remote HTTP in production even when NEXT_PUBLIC_ALLOW_LOCAL_E2E is set", () => {
       process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
       try {
@@ -286,6 +346,56 @@ describe("Frontend API Client Hardening & Base URL Resolution", () => {
       } finally {
         delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
       }
+    });
+
+    describe("Backend Upstream URL Validation (Next.js Rewrites)", () => {
+      // Dynamic import next.config.mjs to test validateBackendUpstreamUrl directly
+      let validateBackendUpstreamUrl: (url?: string) => string;
+
+      beforeEach(async () => {
+        const nextConfigMod = await import("../next.config.mjs");
+        validateBackendUpstreamUrl = nextConfigMod.validateBackendUpstreamUrl;
+      });
+
+      it("rejects missing, empty, or whitespace BACKEND_UPSTREAM_URL", () => {
+        assert.throws(
+          () => validateBackendUpstreamUrl(undefined),
+          /BACKEND_UPSTREAM_URL is required/
+        );
+        assert.throws(
+          () => validateBackendUpstreamUrl("   "),
+          /BACKEND_UPSTREAM_URL is required/
+        );
+      });
+
+      it("rejects malformed BACKEND_UPSTREAM_URL", () => {
+        assert.throws(
+          () => validateBackendUpstreamUrl("not-a-valid-url"),
+          /malformed/
+        );
+      });
+
+      it("rejects non-HTTPS remote URL for BACKEND_UPSTREAM_URL", () => {
+        assert.throws(
+          () => validateBackendUpstreamUrl("http://testrank-backend-staging-xyz.a.run.app"),
+          /must use 'https:\/\/' protocol/
+        );
+      });
+
+      it("accepts valid HTTPS BACKEND_UPSTREAM_URL and trims trailing slashes", () => {
+        const valid = validateBackendUpstreamUrl("https://testrank-backend-staging-xyz.a.run.app///");
+        assert.equal(valid, "https://testrank-backend-staging-xyz.a.run.app");
+      });
+
+      it("accepts loopback HTTP BACKEND_UPSTREAM_URL when local E2E is enabled", () => {
+        process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
+        try {
+          const valid = validateBackendUpstreamUrl("http://localhost:8000/");
+          assert.equal(valid, "http://localhost:8000");
+        } finally {
+          delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+        }
+      });
     });
   });
 });

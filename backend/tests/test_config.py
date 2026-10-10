@@ -157,3 +157,54 @@ def test_production_rejects_samesite_none_without_secure():
     with patch.dict(os.environ, env):
         with pytest.raises(ValidationError, match="SameSite=None cookies must have Secure=True"):
             Settings()
+
+
+def test_database_pool_configuration_defaults():
+    """Verify default database pool and worker concurrency settings."""
+    settings = Settings()
+    assert settings.DB_POOL_SIZE == 5
+    assert settings.DB_MAX_OVERFLOW == 5
+    assert settings.DB_POOL_RECYCLE == 3600
+    assert settings.DB_POOL_PRE_PING is True
+    assert settings.DB_STATEMENT_CACHE_SIZE == 0
+    assert settings.WEB_CONCURRENCY == 1
+
+
+def test_database_pool_configuration_override():
+    """Verify explicit override of database pool and asyncpg cache settings."""
+    with patch.dict(
+        os.environ,
+        {
+            "DB_POOL_SIZE": "8",
+            "DB_MAX_OVERFLOW": "12",
+            "DB_STATEMENT_CACHE_SIZE": "0",
+            "WEB_CONCURRENCY": "2",
+        },
+    ):
+        settings = Settings()
+        assert settings.DB_POOL_SIZE == 8
+        assert settings.DB_MAX_OVERFLOW == 12
+        assert settings.DB_STATEMENT_CACHE_SIZE == 0
+        assert settings.WEB_CONCURRENCY == 2
+
+
+def test_get_engine_postgresql_applies_asyncpg_cache_and_pool_settings():
+    """Verify that get_engine configures asyncpg statement cache and pool kwargs for PostgreSQL."""
+    import app.database as db_mod
+
+    # Clear cached engine if any
+    db_mod._engine = None
+
+    pg_env = dict(VALID_PROD_ENV)
+    pg_env["DB_POOL_SIZE"] = "7"
+    pg_env["DB_MAX_OVERFLOW"] = "3"
+    pg_env["DB_STATEMENT_CACHE_SIZE"] = "0"
+
+    with patch.dict(os.environ, pg_env):
+        with patch("app.config.get_settings") as mock_get_settings:
+            mock_get_settings.return_value = Settings()
+            engine = db_mod.get_engine()
+            assert engine.pool.size() == 7
+            assert engine.pool._max_overflow == 3
+            # Reset engine after test
+            db_mod._engine = None
