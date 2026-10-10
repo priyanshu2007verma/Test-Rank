@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiClientError } from "@/lib/api-client";
+import { validatePasswordStrength, PASSWORD_REQUIREMENTS } from "@/lib/password-validation";
+import { normalizeError } from "@/lib/error-utils";
 
 function EyeIcon({ size = 18 }: { size?: number }) {
   return (
@@ -130,15 +132,16 @@ function StudentRegisterForm() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
-      setErrorMsg(
-        "Username may only contain letters, numbers, underscores, and hyphens.",
-      );
+    // Backend only allows letters, numbers, and underscores (no hyphens)
+    if (!/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+      setErrorMsg("Username may only contain letters, numbers, and underscores.");
       return;
     }
 
-    if (password.length < 8) {
-      setErrorMsg("Password must be at least 8 characters long.");
+    // Validate password against the exact backend policy (TR-SPEC-001)
+    const pwResult = validatePasswordStrength(password);
+    if (!pwResult.valid) {
+      setErrorMsg(pwResult.error);
       return;
     }
 
@@ -159,16 +162,14 @@ function StudentRegisterForm() {
 
       router.push(returnUrl);
     } catch (err: unknown) {
-      if (err instanceof ApiClientError) {
-        setErrorMsg(
-          err.message || "Registration failed. Please verify details.",
-        );
-      } else if (err instanceof Error) {
-        setErrorMsg(err.message);
+      // Use normalizeError to surface backend 422 validation details to the user
+      const normalized = normalizeError(err, "Registration failed. Please verify your details.");
+
+      if (normalized.errors.length > 0) {
+        // Show the first specific field error from the backend
+        setErrorMsg(normalized.errors[0]);
       } else {
-        setErrorMsg(
-          "Failed to register. Please check your network connection.",
-        );
+        setErrorMsg(normalized.message);
       }
     } finally {
       setIsLoading(false);
@@ -191,8 +192,7 @@ function StudentRegisterForm() {
               </h2>
 
               <p className="mt-1.5 max-w-sm text-[13px] leading-5 text-slate-500">
-                Set up your candidate profile to access assessments and track
-                your results.
+                Set up your candidate profile to access assessments and track your results.
               </p>
             </div>
 
@@ -214,9 +214,7 @@ function StudentRegisterForm() {
             {/* Identity */}
             <section>
               <div className="mb-3">
-                <h3 className="text-[13px] font-semibold text-slate-900">
-                  Candidate details
-                </h3>
+                <h3 className="text-[13px] font-semibold text-slate-900">Candidate details</h3>
                 <p className="mt-0.5 text-[11px] text-slate-400">
                   This information identifies you within TestRank.
                 </p>
@@ -245,8 +243,7 @@ function StudentRegisterForm() {
                 />
 
                 <p className="-mt-2 text-[11px] leading-4 text-slate-400">
-                  3+ characters. Letters, numbers, underscores, and hyphens
-                  only.
+                  3–32 characters. Letters, numbers, and underscores only.
                 </p>
               </div>
             </section>
@@ -254,12 +251,19 @@ function StudentRegisterForm() {
             {/* Security */}
             <section className="border-t border-slate-100 pt-5">
               <div className="mb-3">
-                <h3 className="text-[13px] font-semibold text-slate-900">
-                  Account security
-                </h3>
-                <p className="mt-0.5 text-[11px] text-slate-400">
-                  Your password must contain at least 8 characters.
-                </p>
+                <h3 className="text-[13px] font-semibold text-slate-900">Account security</h3>
+                {/* Password requirements — visible before submission */}
+                <ul className="mt-1.5 space-y-0.5">
+                  {PASSWORD_REQUIREMENTS.map((req) => (
+                    <li key={req} className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span
+                        aria-hidden="true"
+                        className="h-1 w-1 shrink-0 rounded-full bg-slate-300"
+                      />
+                      {req}
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               <div className="space-y-4">
@@ -280,9 +284,7 @@ function StudentRegisterForm() {
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
                     disabled={isLoading}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     className="absolute right-3 top-[34px] flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -304,9 +306,7 @@ function StudentRegisterForm() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowConfirmPassword((current) => !current)
-                    }
+                    onClick={() => setShowConfirmPassword((current) => !current)}
                     disabled={isLoading}
                     aria-label={
                       showConfirmPassword
@@ -337,8 +337,8 @@ function StudentRegisterForm() {
                   </h3>
 
                   <p className="mt-0.5 text-[11px] leading-4 text-slate-400">
-                    Connect your Discord identity if your TestRank environment
-                    uses Discord-linked features.
+                    Connect your Discord identity if your TestRank environment uses Discord-linked
+                    features.
                   </p>
                 </div>
               </div>
@@ -388,11 +388,7 @@ export default function StudentRegisterPage() {
       <div className="w-full max-w-[430px]">
         {/* Brand */}
         <div className="mb-8 text-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5"
-            aria-label="TestRank home"
-          >
+          <Link href="/" className="inline-flex items-center gap-2.5" aria-label="TestRank home">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950 text-[13px] font-bold tracking-tight text-white shadow-sm">
               TR
             </span>
@@ -402,9 +398,7 @@ export default function StudentRegisterPage() {
             </span>
           </Link>
 
-          <p className="mt-3 text-[12px] text-slate-500">
-            Candidate registration portal
-          </p>
+          <p className="mt-3 text-[12px] text-slate-500">Candidate registration portal</p>
         </div>
 
         <Suspense
@@ -413,9 +407,7 @@ export default function StudentRegisterPage() {
               <CardContent className="p-8 text-center">
                 <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-800" />
 
-                <p className="mt-4 text-[12px] text-slate-400">
-                  Loading registration form...
-                </p>
+                <p className="mt-4 text-[12px] text-slate-400">Loading registration form...</p>
               </CardContent>
             </Card>
           }

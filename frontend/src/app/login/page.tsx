@@ -225,11 +225,7 @@ export default function StudentLoginPage() {
       <div className="w-full max-w-[430px]">
         {/* Brand */}
         <div className="mb-8 text-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5"
-            aria-label="TestRank home"
-          >
+          <Link href="/" className="inline-flex items-center gap-2.5" aria-label="TestRank home">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950 text-[13px] font-bold tracking-tight text-white shadow-sm">
               TR
             </span>
@@ -239,9 +235,7 @@ export default function StudentLoginPage() {
             </span>
           </Link>
 
-          <p className="mt-3 text-[12px] text-slate-500">
-            Secure candidate assessment portal
-          </p>
+          <p className="mt-3 text-[12px] text-slate-500">Secure candidate assessment portal</p>
         </div>
 
         <Suspense
@@ -249,9 +243,7 @@ export default function StudentLoginPage() {
             <Card className="border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.07)]">
               <CardContent className="p-8 text-center">
                 <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-800" />
-                <p className="mt-4 text-[12px] text-slate-400">
-                  Loading sign in portal...
-                </p>
+                <p className="mt-4 text-[12px] text-slate-400">Loading sign in portal...</p>
               </CardContent>
             </Card>
           }

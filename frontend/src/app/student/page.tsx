@@ -7,10 +7,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { listCandidateTests } from "@/features/tests/tests-service";
 import type { TestCandidateSummary } from "@/features/tests/types";
 
-import {
-  getStudentOverview,
-  getStudentHistory,
-} from "@/features/analytics/analytics-service";
+import { getStudentOverview, getStudentHistory } from "@/features/analytics/analytics-service";
 
 import type {
   StudentOverviewAnalytics,
@@ -77,8 +74,7 @@ export default function StudentDashboardPage() {
   const [tests, setTests] = useState<TestCandidateSummary[]>([]);
   const [totalTests, setTotalTests] = useState(0);
 
-  const [overview, setOverview] =
-    useState<StudentOverviewAnalytics | null>(null);
+  const [overview, setOverview] = useState<StudentOverviewAnalytics | null>(null);
 
   const [recentHistory, setRecentHistory] = useState<StudentHistoryItem[]>([]);
 
@@ -110,9 +106,7 @@ export default function StudentDashboardPage() {
         setTests(testsResp.value.items);
         setTotalTests(testsResp.value.total);
       } else {
-        setErrorMsg(
-          "Failed to load assessments. Please check your connection and retry.",
-        );
+        setErrorMsg("Failed to load assessments. Please check your connection and retry.");
       }
 
       if (overviewData.status === "fulfilled") {
@@ -132,22 +126,15 @@ export default function StudentDashboardPage() {
   }, [fetchDashboardData]);
 
   const displayName =
-    user && "display_name" in user
-      ? user.display_name
-      : user?.username || "Candidate";
+    user && "display_name" in user ? user.display_name : user?.username || "Candidate";
 
   const averageAccuracy =
-    overview?.average_accuracy != null
-      ? Number(overview.average_accuracy)
-      : null;
+    overview?.average_accuracy != null ? Number(overview.average_accuracy) : null;
 
   const averagePercentage =
-    overview?.average_percentage != null
-      ? Number(overview.average_percentage)
-      : null;
+    overview?.average_percentage != null ? Number(overview.average_percentage) : null;
 
-  const firstAvailableTest =
-    tests.find((test) => test.is_available) ?? tests[0] ?? null;
+  const firstAvailableTest = tests.find((test) => test.is_available) ?? tests[0] ?? null;
 
   return (
     <div className="space-y-8 pb-16">
@@ -187,8 +174,8 @@ export default function StudentDashboardPage() {
             </h1>
 
             <p className="mt-5 max-w-2xl text-sm font-normal leading-6 text-slate-400 sm:text-[15px] sm:leading-7">
-              Your assessment workspace for scheduled examinations, official
-              scorecards, and performance tracking.
+              Your assessment workspace for scheduled examinations, official scorecards, and
+              performance tracking.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -269,10 +256,7 @@ export default function StudentDashboardPage() {
                   </div>
                 </div>
 
-                <Link
-                  href={`/student/tests/${firstAvailableTest.id}`}
-                  className="mt-5 block"
-                >
+                <Link href={`/student/tests/${firstAvailableTest.id}`} className="mt-5 block">
                   <span className="flex h-10 w-full items-center justify-center rounded-lg bg-white text-[13px] font-semibold text-slate-950 transition hover:bg-slate-100">
                     Review Assessment
                     <span className="ml-2">→</span>
@@ -290,8 +274,7 @@ export default function StudentDashboardPage() {
                 </h2>
 
                 <p className="mt-2 text-[13px] leading-5 text-slate-500">
-                  New assessments will appear here when they become accessible
-                  to your account.
+                  New assessments will appear here when they become accessible to your account.
                 </p>
 
                 <div className="mt-8 flex items-center justify-between border-t border-slate-800 pt-4">
@@ -349,9 +332,7 @@ export default function StudentDashboardPage() {
                 {isLoading ? "—" : totalTests}
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
-                assessments accessible to you
-              </p>
+              <p className="mt-2 text-xs text-slate-500">assessments accessible to you</p>
 
               {totalTests > 0 && (
                 <div className="absolute bottom-0 left-0 h-0.5 w-full bg-blue-600" />
@@ -372,9 +353,7 @@ export default function StudentDashboardPage() {
                 {isLoading ? "—" : (overview?.completed_attempts ?? 0)}
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
-                finalized assessment attempts
-              </p>
+              <p className="mt-2 text-xs text-slate-500">finalized assessment attempts</p>
             </div>
 
             {/* Accuracy */}
@@ -409,17 +388,12 @@ export default function StudentDashboardPage() {
                 <div
                   className="h-full rounded-full bg-slate-900 transition-all"
                   style={{
-                    width: `${Math.min(
-                      Math.max(averageAccuracy ?? 0, 0),
-                      100,
-                    )}%`,
+                    width: `${Math.min(Math.max(averageAccuracy ?? 0, 0), 100)}%`,
                   }}
                 />
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
-                across attempted questions
-              </p>
+              <p className="mt-2 text-xs text-slate-500">across attempted questions</p>
             </div>
 
             {/* Average score */}
@@ -444,17 +418,12 @@ export default function StudentDashboardPage() {
                 <div
                   className="h-full rounded-full bg-blue-600 transition-all"
                   style={{
-                    width: `${Math.min(
-                      Math.max(averagePercentage ?? 0, 0),
-                      100,
-                    )}%`,
+                    width: `${Math.min(Math.max(averagePercentage ?? 0, 0), 100)}%`,
                   }}
                 />
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
-                aggregate performance percentage
-              </p>
+              <p className="mt-2 text-xs text-slate-500">aggregate performance percentage</p>
             </div>
           </div>
         </div>
@@ -469,11 +438,7 @@ export default function StudentDashboardPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>{errorMsg}</span>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchDashboardData}
-            >
+            <Button variant="outline" size="sm" onClick={fetchDashboardData}>
               Retry
             </Button>
           </div>
@@ -512,10 +477,7 @@ export default function StudentDashboardPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="rounded-2xl border border-slate-200 bg-white p-5"
-              >
+              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5">
                 <Skeleton className="h-5 w-24" />
                 <Skeleton className="mt-5 h-6 w-3/4" />
                 <Skeleton className="mt-3 h-10 w-full" />
@@ -539,27 +501,17 @@ export default function StudentDashboardPage() {
                 key={test.id}
                 className="group flex min-h-[330px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg"
               >
-                <div
-                  className={`h-1 ${
-                    test.is_available ? "bg-blue-600" : "bg-slate-300"
-                  }`}
-                />
+                <div className={`h-1 ${test.is_available ? "bg-blue-600" : "bg-slate-300"}`} />
 
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-center justify-between gap-3">
-                    <Badge
-                      variant="neutral"
-                      size="sm"
-                      className="text-[10px] font-medium"
-                    >
+                    <Badge variant="neutral" size="sm" className="text-[10px] font-medium">
                       {test.subject}
                     </Badge>
 
                     <span
                       className={`text-[10px] font-semibold uppercase tracking-[0.05em] ${
-                        test.is_available
-                          ? "text-emerald-600"
-                          : "text-amber-600"
+                        test.is_available ? "text-emerald-600" : "text-amber-600"
                       }`}
                     >
                       {test.is_available ? "Available now" : "Scheduled"}
@@ -645,10 +597,7 @@ export default function StudentDashboardPage() {
                       </div>
                     </div>
 
-                    <Link
-                      href={`/student/tests/${test.id}`}
-                      className="mt-3 block"
-                    >
+                    <Link href={`/student/tests/${test.id}`} className="mt-3 block">
                       <span className="flex h-10 w-full items-center justify-center rounded-lg bg-slate-950 text-[13px] font-semibold text-white transition hover:bg-slate-800">
                         Review Assessment
                         <span className="ml-2 transition-transform group-hover:translate-x-0.5">
@@ -731,9 +680,7 @@ export default function StudentDashboardPage() {
 
                     <span className="text-sm font-semibold tabular-nums text-slate-900">
                       {item.score}{" "}
-                      <span className="font-normal text-slate-400">
-                        / {item.max_score}
-                      </span>
+                      <span className="font-normal text-slate-400">/ {item.max_score}</span>
                     </span>
                   </div>
 
@@ -744,9 +691,7 @@ export default function StudentDashboardPage() {
 
                     <span
                       className={`text-sm font-semibold tabular-nums ${
-                        Number(item.percentage) >= 70
-                          ? "text-emerald-600"
-                          : "text-slate-900"
+                        Number(item.percentage) >= 70 ? "text-emerald-600" : "text-slate-900"
                       }`}
                     >
                       {item.percentage}%
@@ -758,9 +703,7 @@ export default function StudentDashboardPage() {
                   </div>
 
                   <div className="md:text-right">
-                    <Link
-                      href={`/student/attempts/${item.attempt_id}/result`}
-                    >
+                    <Link href={`/student/attempts/${item.attempt_id}/result`}>
                       <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950">
                         <AwardIcon size={13} />
                         Scorecard →
@@ -798,9 +741,8 @@ export default function StudentDashboardPage() {
                 </div>
 
                 <p className="mt-2 max-w-3xl text-[13px] leading-5 text-slate-500">
-                  Assessment timing, attempt validation, answer synchronization,
-                  and final scoring are controlled by the TestRank assessment
-                  platform.
+                  Assessment timing, attempt validation, answer synchronization, and final scoring
+                  are controlled by the TestRank assessment platform.
                 </p>
               </div>
             </div>
@@ -815,9 +757,7 @@ export default function StudentDashboardPage() {
               <div className="mt-2 flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
 
-                <span className="text-[13px] font-semibold text-slate-800">
-                  Operational
-                </span>
+                <span className="text-[13px] font-semibold text-slate-800">Operational</span>
               </div>
             </div>
           </div>
