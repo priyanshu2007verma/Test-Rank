@@ -90,7 +90,7 @@ async def list_questions(
     # Validate filter inputs
     if difficulty and difficulty.upper() not in ("EASY", "MEDIUM", "HARD"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="difficulty must be one of 'EASY', 'MEDIUM', or 'HARD'.",
         )
     if status_filter and status_filter.upper() not in (
@@ -99,12 +99,12 @@ async def list_questions(
         "INACTIVE",
     ):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="status must be one of 'ACTIVE', 'ARCHIVED', or 'INACTIVE'.",
         )
     if sort_order.lower() not in ("asc", "desc"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="sort_order must be 'asc' or 'desc'.",
         )
 
@@ -124,7 +124,7 @@ async def list_questions(
         )
     except InvalidSortFieldError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Invalid sort field '{exc.field}'. Allowed fields: created_at, updated_at, difficulty, marks, status, subject.",
         ) from exc
 

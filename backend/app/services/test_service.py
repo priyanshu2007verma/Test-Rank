@@ -264,6 +264,8 @@ def serialize_test_candidate_detail(t: Test) -> TestCandidateDetailResponse:
 class TestService:
     """Transactional application service for Test authoring, questions, lifecycle, and delivery."""
 
+    __test__ = False
+
     def __init__(self, db: AsyncSession):
         self.db = db
 
@@ -339,13 +341,19 @@ class TestService:
         await self.db.commit()
         return await self.get_test_admin(test.id)
 
-    async def get_test_admin(self, test_id: uuid.UUID) -> Test:
-        """Retrieve Test by primary key with test_questions and nested question loaded."""
+    async def get_test_admin(self, test_id: uuid.UUID, for_update: bool = False) -> Test:
+        """Retrieve Test by primary key with test_questions and nested question loaded.
+
+        When for_update=True, acquires an exclusive row-level lock (SELECT ... FOR UPDATE)
+        on the parent Test row to serialize concurrent modifications to its question sequence.
+        """
         stmt = (
             select(Test)
             .where(Test.id == test_id)
             .options(selectinload(Test.test_questions).joinedload(TestQuestion.question))
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         result = await self.db.execute(stmt)
         test = result.scalar_one_or_none()
         if not test:
@@ -498,7 +506,7 @@ class TestService:
         ip_address: str | None = None,
     ) -> TestQuestion:
         """Attach a question from Question Bank to a Test with sequence handling and marks overrides."""
-        test = await self.get_test_admin(test_id)
+        test = await self.get_test_admin(test_id, for_update=True)
 
         if test.status != TestStatus.DRAFT.value:
             raise TestLifecycleError(
@@ -598,7 +606,7 @@ class TestService:
         ip_address: str | None = None,
     ) -> TestQuestion:
         """Update marks overrides or sequence order of an attached question."""
-        test = await self.get_test_admin(test_id)
+        test = await self.get_test_admin(test_id, for_update=True)
 
         if test.status != TestStatus.DRAFT.value:
             raise TestLifecycleError(f"Cannot update question on test in '{test.status}' status.")
@@ -655,7 +663,7 @@ class TestService:
         ip_address: str | None = None,
     ) -> None:
         """Remove a question from a test and resequence remaining questions to contiguous 1..N."""
-        test = await self.get_test_admin(test_id)
+        test = await self.get_test_admin(test_id, for_update=True)
 
         if test.status != TestStatus.DRAFT.value:
             raise TestLifecycleError(f"Cannot remove question from test in '{test.status}' status.")
@@ -705,7 +713,7 @@ class TestService:
         ip_address: str | None = None,
     ) -> list[TestQuestion]:
         """Atomically reorder all questions within a test according to provided question UUID sequence."""
-        test = await self.get_test_admin(test_id)
+        test = await self.get_test_admin(test_id, for_update=True)
 
         if test.status != TestStatus.DRAFT.value:
             raise TestLifecycleError(f"Cannot reorder questions on test in '{test.status}' status.")

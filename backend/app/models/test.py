@@ -33,6 +33,8 @@ if TYPE_CHECKING:
 class TestStatus(StrEnum):
     """Lifecycle states for assessment tests."""
 
+    __test__ = False
+
     DRAFT = "DRAFT"
     PUBLISHED = "PUBLISHED"
     CLOSED = "CLOSED"

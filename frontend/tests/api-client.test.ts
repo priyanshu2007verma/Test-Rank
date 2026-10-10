@@ -4,6 +4,7 @@ import {
   apiClient,
   ApiClientError,
   resolveApiBaseUrl,
+  validateAndResolveApiBaseUrl,
   normalizeApiPath,
 } from "../src/lib/api-client";
 
@@ -195,5 +196,96 @@ describe("Frontend API Client Hardening & Base URL Resolution", () => {
 
     await apiClient("/auth/me");
     assert.equal(capturedInit?.credentials, "include");
+  });
+
+  describe("Task A: Production API Configuration Enforcement", () => {
+    it("rejects missing NEXT_PUBLIC_API_BASE_URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl(undefined, "production"),
+        (err: Error) => {
+          assert.match(err.message, /NEXT_PUBLIC_API_BASE_URL is required in production/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects empty or whitespace-only NEXT_PUBLIC_API_BASE_URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("   ", "production"),
+        (err: Error) => {
+          assert.match(err.message, /NEXT_PUBLIC_API_BASE_URL is required in production/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects malformed URL in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("not-a-url", "production"),
+        (err: Error) => {
+          assert.match(err.message, /malformed/);
+          return true;
+        }
+      );
+    });
+
+    it("rejects HTTP (non-HTTPS) protocol in production", () => {
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("http://miraculous-wonder-production-9654.up.railway.app", "production"),
+        (err: Error) => {
+          assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+          return true;
+        }
+      );
+    });
+
+    it("accepts valid HTTPS URL in production and strips trailing slashes", () => {
+      const resolved = validateAndResolveApiBaseUrl(
+        "https://miraculous-wonder-production-9654.up.railway.app///",
+        "production"
+      );
+      assert.equal(resolved, "https://miraculous-wonder-production-9654.up.railway.app");
+    });
+
+    it("preserves localhost default in development when unset", () => {
+      const resolved = validateAndResolveApiBaseUrl(undefined, "development");
+      assert.equal(resolved, "http://localhost:8000");
+    });
+
+    it("rejects localhost HTTP in production when NEXT_PUBLIC_ALLOW_LOCAL_E2E is not set", () => {
+      delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("http://localhost:8000", "production"),
+        (err: Error) => {
+          assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+          return true;
+        }
+      );
+    });
+
+    it("accepts localhost HTTP in production only when NEXT_PUBLIC_ALLOW_LOCAL_E2E is set", () => {
+      process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
+      try {
+        const resolved = validateAndResolveApiBaseUrl("http://localhost:8000", "production");
+        assert.equal(resolved, "http://localhost:8000");
+      } finally {
+        delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      }
+    });
+
+    it("still rejects insecure remote HTTP in production even when NEXT_PUBLIC_ALLOW_LOCAL_E2E is set", () => {
+      process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
+      try {
+        assert.throws(
+          () => validateAndResolveApiBaseUrl("http://insecure.remote.example.com", "production"),
+          (err: Error) => {
+            assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+            return true;
+          }
+        );
+      } finally {
+        delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      }
+    });
   });
 });

@@ -19,19 +19,29 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Set database URL dynamically from app settings or environment
-try:
-    settings = get_settings()
-    db_url = settings.DATABASE_URL
-except Exception:
-    db_url = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./testrank_dev.db")
+# Set database URL dynamically from app settings or environment if not explicitly set in config
+explicit_url = config.get_main_option("sqlalchemy.url")
+if not explicit_url:
+    try:
+        settings = get_settings()
+        db_url = settings.DATABASE_URL
+    except Exception:
+        db_url = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./testrank_dev.db")
 
-if db_url.startswith("postgres://"):
-    db_url = "postgresql+asyncpg://" + db_url[len("postgres://") :]
-elif db_url.startswith("postgresql://"):
-    db_url = "postgresql+asyncpg://" + db_url[len("postgresql://") :]
+    if db_url.startswith("postgres://"):
+        db_url = "postgresql+asyncpg://" + db_url[len("postgres://") :]
+    elif db_url.startswith("postgresql://"):
+        db_url = "postgresql+asyncpg://" + db_url[len("postgresql://") :]
 
-config.set_main_option("sqlalchemy.url", db_url)
+    config.set_main_option("sqlalchemy.url", db_url)
+else:
+    # Normalize explicit URL if provided
+    db_url = explicit_url
+    if db_url.startswith("postgres://"):
+        db_url = "postgresql+asyncpg://" + db_url[len("postgres://") :]
+    elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+asyncpg://"):
+        db_url = "postgresql+asyncpg://" + db_url[len("postgresql://") :]
+    config.set_main_option("sqlalchemy.url", db_url)
 
 # Target metadata for autogenerate support
 target_metadata = Base.metadata
