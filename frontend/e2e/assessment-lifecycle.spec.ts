@@ -30,10 +30,10 @@ test.describe("TestRank V2 - Full Student Assessment & Security Lifecycle", () =
     await expect(page).toHaveTitle(/TestRank/i);
 
     // Fill registration form
-    await page.fill('input[name="username"], input#username, input[type="text"]', testStudent.username);
-    await page.fill('input[name="display_name"], input#display_name, input[placeholder*="Display"]', testStudent.display_name);
-    await page.fill('input[name="password"], input#password, input[type="password"]', testStudent.password);
-    await page.fill('input[name="confirmPassword"], input#confirmPassword', testStudent.password);
+    await page.fill('input#username, input[name="username"]', testStudent.username);
+    await page.fill('input#display_name, input[name="display_name"]', testStudent.display_name);
+    await page.fill('input#password, input[name="password"]', testStudent.password);
+    await page.fill('input#confirmPassword, input[name="confirmPassword"]', testStudent.password);
 
     // Submit form
     await page.click('button[type="submit"]');
@@ -46,8 +46,8 @@ test.describe("TestRank V2 - Full Student Assessment & Security Lifecycle", () =
     await page.goto("/login");
 
     // Login with registered credentials
-    await page.fill('input[name="username"], input#username, input[type="text"]', testStudent.username);
-    await page.fill('input[name="password"], input#password, input[type="password"]', testStudent.password);
+    await page.fill('input#username, input[name="username"]', testStudent.username);
+    await page.fill('input#password, input[name="password"]', testStudent.password);
     await page.click('button[type="submit"]');
 
     // Verify redirected to student portal
@@ -64,21 +64,20 @@ test.describe("TestRank V2 - Full Student Assessment & Security Lifecycle", () =
     await expect(page).toHaveURL(/\/student/);
 
     // Verify user profile persists after reload (session restored via /auth/me)
-    const bodyText = await page.textContent("body");
-    expect(bodyText).toContain(testStudent.username);
+    await expect(page.locator("body")).toContainText(testStudent.username);
   });
 
   test("3. Authenticated Assessment Discovery, Attempt Lifecycle & Scoring", async ({ page }) => {
     // Ensure logged in
     await page.goto("/login");
-    await page.fill('input[name="username"], input#username, input[type="text"]', testStudent.username);
-    await page.fill('input[name="password"], input#password, input[type="password"]', testStudent.password);
+    await page.fill('input#username, input[name="username"]', testStudent.username);
+    await page.fill('input#password, input[name="password"]', testStudent.password);
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/\/student/, { timeout: 10000 });
 
     // Navigate to tests catalog
     await page.goto("/student/tests");
-    await expect(page.locator("h1, h2")).toContainText(/Assessment|Test/i);
+    await expect(page.locator("h1, h2").first()).toContainText(/Assessment|Test/i);
 
     // If an active test is available, enter it
     const startButton = page.locator('button:has-text("Start"), a:has-text("Start"), a:has-text("View")').first();

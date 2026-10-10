@@ -154,6 +154,8 @@ function StudentLoginForm() {
 
             <div className="space-y-1.5">
               <Input
+                id="username"
+                name="username"
                 label="Username"
                 type="text"
                 required
@@ -168,6 +170,8 @@ function StudentLoginForm() {
             <div className="space-y-1.5">
               <div className="relative">
                 <Input
+                  id="password"
+                  name="password"
                   label="Password"
                   type={showPassword ? "text" : "password"}
                   required

@@ -222,6 +222,8 @@ function StudentRegisterForm() {
 
               <div className="space-y-4">
                 <Input
+                  id="display_name"
+                  name="display_name"
                   label="Full Name / Display Name"
                   type="text"
                   required
@@ -232,6 +234,8 @@ function StudentRegisterForm() {
                 />
 
                 <Input
+                  id="username"
+                  name="username"
                   label="Username"
                   type="text"
                   required
@@ -269,6 +273,8 @@ function StudentRegisterForm() {
               <div className="space-y-4">
                 <div className="relative">
                   <Input
+                    id="password"
+                    name="password"
                     label="Password"
                     type={showPassword ? "text" : "password"}
                     required
@@ -293,6 +299,8 @@ function StudentRegisterForm() {
 
                 <div className="relative">
                   <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
                     label="Confirm Password"
                     type={showConfirmPassword ? "text" : "password"}
                     required

@@ -24,7 +24,13 @@ if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD || (process.env.NODE_ENV =
     );
   }
 
-  if (parsed.protocol !== "https:") {
+  const allowLocalE2E =
+    process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E === "true" ||
+    process.env.ALLOW_LOCAL_E2E === "true";
+  const isLocalLoopback =
+    parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+
+  if (parsed.protocol !== "https:" && !(allowLocalE2E && isLocalLoopback)) {
     throw new Error(
       `\n[CRITICAL CONFIGURATION ERROR] NEXT_PUBLIC_API_BASE_URL must use 'https://' protocol in production (received '${parsed.protocol}//').\n`
     );

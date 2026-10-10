@@ -252,9 +252,40 @@ describe("Frontend API Client Hardening & Base URL Resolution", () => {
       assert.equal(resolved, "http://localhost:8000");
     });
 
-    it("preserves custom HTTP URL in development", () => {
-      const resolved = validateAndResolveApiBaseUrl("http://127.0.0.1:8000/", "development");
-      assert.equal(resolved, "http://127.0.0.1:8000");
+    it("rejects localhost HTTP in production when NEXT_PUBLIC_ALLOW_LOCAL_E2E is not set", () => {
+      delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      assert.throws(
+        () => validateAndResolveApiBaseUrl("http://localhost:8000", "production"),
+        (err: Error) => {
+          assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+          return true;
+        }
+      );
+    });
+
+    it("accepts localhost HTTP in production only when NEXT_PUBLIC_ALLOW_LOCAL_E2E is set", () => {
+      process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
+      try {
+        const resolved = validateAndResolveApiBaseUrl("http://localhost:8000", "production");
+        assert.equal(resolved, "http://localhost:8000");
+      } finally {
+        delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      }
+    });
+
+    it("still rejects insecure remote HTTP in production even when NEXT_PUBLIC_ALLOW_LOCAL_E2E is set", () => {
+      process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E = "true";
+      try {
+        assert.throws(
+          () => validateAndResolveApiBaseUrl("http://insecure.remote.example.com", "production"),
+          (err: Error) => {
+            assert.match(err.message, /must use 'https:\/\/' protocol in production/);
+            return true;
+          }
+        );
+      } finally {
+        delete process.env.NEXT_PUBLIC_ALLOW_LOCAL_E2E;
+      }
     });
   });
 });

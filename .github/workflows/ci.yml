@@ -145,11 +145,19 @@ jobs:
             echo "Production build correctly failed with missing NEXT_PUBLIC_API_BASE_URL"
           fi
 
-      - name: Next.js Production Build with Valid HTTPS API URL
+      - name: Next.js Production Build Validation (HTTPS)
         working-directory: ./frontend
         env:
           NODE_ENV: production
           NEXT_PUBLIC_API_BASE_URL: https://backend.testrank.local
+        run: npm run build
+
+      - name: Next.js Build for Playwright E2E
+        working-directory: ./frontend
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_ALLOW_LOCAL_E2E: "true"
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
         run: npm run build
 
       - name: Start Backend Service for Playwright
@@ -169,6 +177,7 @@ jobs:
         working-directory: ./frontend
         env:
           PORT: 3000
+          NEXT_PUBLIC_ALLOW_LOCAL_E2E: "true"
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
         run: |
           npm run start &
