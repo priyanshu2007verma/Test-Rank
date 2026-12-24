@@ -62,13 +62,50 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, v: str) -> str:
-        """Normalize database connection URLs to use asyncpg driver for PostgreSQL."""
+        """Normalize database connection URLs to use asyncpg driver for PostgreSQL,
+        translating sslmode query parameters to asyncpg's ssl parameter and stripping
+        unsupported channel_binding parameters while rejecting insecure settings.
+        """
         if isinstance(v, str):
+            from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
             v_stripped = v.strip()
             if v_stripped.startswith("postgres://"):
-                return "postgresql+asyncpg://" + v_stripped[len("postgres://") :]
-            if v_stripped.startswith("postgresql://"):
-                return "postgresql+asyncpg://" + v_stripped[len("postgresql://") :]
+                v_stripped = "postgresql+asyncpg://" + v_stripped[len("postgres://") :]
+            elif v_stripped.startswith("postgresql://") and not v_stripped.startswith("postgresql+asyncpg://"):
+                v_stripped = "postgresql+asyncpg://" + v_stripped[len("postgresql://") :]
+
+            if v_stripped.startswith("postgresql+asyncpg://"):
+                scheme, netloc, path, query, fragment = urlsplit(v_stripped)
+                if query:
+                    parsed = parse_qsl(query, keep_blank_values=True)
+                    normalized_query = []
+                    for k, val in parsed:
+                        key_lower = k.lower()
+                        val_lower = val.lower()
+                        if key_lower == "sslmode":
+                            if val_lower in ("disable", "allow", "prefer"):
+                                raise ValueError(
+                                    f"Insecure sslmode='{val}' is not permitted for PostgreSQL connections."
+                                )
+                            elif val_lower in ("require", "verify-ca", "verify-full"):
+                                normalized_query.append(("ssl", "require"))
+                            else:
+                                normalized_query.append(("ssl", val))
+                        elif key_lower == "ssl":
+                            if val_lower in ("disable", "false", "0"):
+                                raise ValueError(
+                                    f"Insecure ssl='{val}' is not permitted for PostgreSQL connections."
+                                )
+                            normalized_query.append((k, val))
+                        elif key_lower == "channel_binding":
+                            # asyncpg connects directly with TLS and does not accept channel_binding
+                            continue
+                        else:
+                            normalized_query.append((k, val))
+                    new_query = urlencode(normalized_query)
+                    return urlunsplit((scheme, netloc, path, new_query, fragment))
+            return v_stripped
         return v
 
     # CORS
@@ -95,6 +132,11 @@ class Settings(BaseSettings):
         default=True, description="Enable or disable CSRF verification"
     )
     RATE_LIMITING_ENABLED: bool = Field(default=True, description="Enable or disable rate limiting")
+    TRUSTED_PROXIES_COUNT: int = Field(
+        default=1,
+        ge=0,
+        description="Number of reverse proxy hops trusted in front of the application (e.g. 1 for Cloud Run ingress).",
+    )
     COOKIE_SAMESITE: str | None = Field(
         default=None,
         description="Explicit SameSite cookie policy ('lax', 'strict', 'none'). If None, dynamically resolved.",

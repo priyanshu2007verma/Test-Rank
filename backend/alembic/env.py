@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import app.models  # noqa: F401 - Register models with Base.metadata
 from alembic import context
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.database import Base
 
 # this is the Alembic Config object, which provides
@@ -26,25 +26,20 @@ if not explicit_url:
         settings = get_settings()
         db_url = settings.DATABASE_URL
     except Exception:
-        db_url = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./testrank_dev.db")
-
-    if db_url.startswith("postgres://"):
-        db_url = "postgresql+asyncpg://" + db_url[len("postgres://") :]
-    elif db_url.startswith("postgresql://"):
-        db_url = "postgresql+asyncpg://" + db_url[len("postgresql://") :]
+        raw_env = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./testrank_dev.db")
+        db_url = Settings.normalize_database_url(raw_env)
 
     config.set_main_option("sqlalchemy.url", db_url)
 else:
     # Normalize explicit URL if provided
-    db_url = explicit_url
-    if db_url.startswith("postgres://"):
-        db_url = "postgresql+asyncpg://" + db_url[len("postgres://") :]
-    elif db_url.startswith("postgresql://") and not db_url.startswith("postgresql+asyncpg://"):
-        db_url = "postgresql+asyncpg://" + db_url[len("postgresql://") :]
+    db_url = Settings.normalize_database_url(explicit_url)
     config.set_main_option("sqlalchemy.url", db_url)
 
 # Target metadata for autogenerate support
 target_metadata = Base.metadata
+
+
+from app.verify_schema import include_object
 
 
 def run_migrations_offline() -> None:
@@ -64,6 +59,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -71,7 +67,11 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=include_object,
+    )
 
     with context.begin_transaction():
         context.run_migrations()

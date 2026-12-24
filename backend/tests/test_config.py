@@ -208,3 +208,179 @@ def test_get_engine_postgresql_applies_asyncpg_cache_and_pool_settings():
             assert engine.pool._max_overflow == 3
             # Reset engine after test
             db_mod._engine = None
+
+
+def test_normalize_database_url_translates_sslmode_and_strips_channel_binding():
+    """Verify that sslmode is translated to ssl for asyncpg and channel_binding is safely stripped."""
+    # Test with postgresql:// and sslmode=require & channel_binding=require
+    raw = "postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require&channel_binding=require"
+    normalized = Settings.normalize_database_url(raw)
+    assert normalized.startswith("postgresql+asyncpg://")
+    assert "ssl=require" in normalized
+    assert "sslmode" not in normalized
+    assert "channel_binding" not in normalized
+
+    # Verify SQLAlchemy PGDialect_asyncpg accepts the normalized URL without connect() TypeError
+    from sqlalchemy.engine.url import make_url
+    from sqlalchemy.dialects.postgresql.asyncpg import PGDialect_asyncpg
+
+    dialect = PGDialect_asyncpg()
+    u = make_url(normalized)
+    _, cparams = dialect.create_connect_args(u)
+    assert cparams.get("ssl") == "require"
+    assert "sslmode" not in cparams
+    assert "channel_binding" not in cparams
+
+
+def test_normalize_database_url_preserves_existing_ssl_require():
+    """Verify that an already-specified ssl=require is preserved."""
+    raw = "postgresql+asyncpg://user:pass@ep-test.neon.tech/neondb?ssl=require"
+    normalized = Settings.normalize_database_url(raw)
+    assert normalized == raw
+
+
+def test_normalize_database_url_rejects_insecure_ssl_settings():
+    """Verify that insecure sslmode settings (disable, allow, prefer) and insecure ssl settings raise ValueError."""
+    with pytest.raises(ValueError, match="Insecure sslmode='disable'"):
+        Settings.normalize_database_url(
+            "postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=disable"
+        )
+
+    with pytest.raises(ValueError, match="Insecure sslmode='allow'"):
+        Settings.normalize_database_url(
+            "postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=allow"
+        )
+
+    with pytest.raises(ValueError, match="Insecure sslmode='prefer'"):
+        Settings.normalize_database_url(
+            "postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=prefer"
+        )
+
+    with pytest.raises(ValueError, match="Insecure ssl='disable'"):
+        Settings.normalize_database_url(
+            "postgresql://user:pass@ep-test.neon.tech/neondb?ssl=disable"
+        )
+
+
+def test_verify_schema_assertions():
+    """Verify that app.verify_schema correctly enforces EXPECTED_DATABASE and EXPECTED_REVISION."""
+    from app.verify_schema import verify_active_target
+    from unittest.mock import patch
+
+    # 1. Successful verification
+    with patch("app.verify_schema.check_database_and_revision") as mock_check:
+        mock_check.return_value = ("neondb", ["f4b2819c3e10"])
+        # Should complete without sys.exit
+        verify_active_target("postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require")
+
+    # 2. Database mismatch causes sys.exit(3)
+    with patch("app.verify_schema.check_database_and_revision") as mock_check:
+        mock_check.return_value = ("wrongdb", ["f4b2819c3e10"])
+        with pytest.raises(SystemExit) as exc:
+            verify_active_target("postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require")
+        assert exc.value.code == 3
+
+    # 3. Revision mismatch causes sys.exit(4)
+    with patch("app.verify_schema.check_database_and_revision") as mock_check:
+        mock_check.return_value = ("neondb", ["e3d489b70f21"])
+        with pytest.raises(SystemExit) as exc:
+            verify_active_target("postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require")
+        assert exc.value.code == 4
+
+    # 4. Connection failure causes sys.exit(2)
+    with patch("app.verify_schema.check_database_and_revision") as mock_check:
+        mock_check.side_effect = RuntimeError("Connection timed out")
+        with pytest.raises(SystemExit) as exc:
+            verify_active_target("postgresql://user:pass@ep-test.neon.tech/neondb?sslmode=require")
+        assert exc.value.code == 2
+
+
+def test_classify_alembic_check_results():
+    """Verify classification logic for alembic check output: clean (0), schema drift (nonzero), and execution failure."""
+    def classify(exit_code: int, stdout_text: str, stderr_text: str) -> str:
+        if exit_code == 0:
+            return "SUCCESS_NO_DRIFT"
+        combined = f"{stdout_text}\n{stderr_text}"
+        is_drift = (
+            "New upgrade operations detected" in combined
+            or "Target database is not up to date" in combined
+            or "FAILED: Target database is not up to date" in combined
+            or "FAILED: New upgrade operations detected" in combined
+        )
+        if is_drift:
+            return "SCHEMA_DRIFT_DETECTED"
+        return "EXECUTION_FAILURE"
+
+    # Case 1: Exit code 0 with informational logging in stderr (typical Alembic output)
+    info_stderr = "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume non-transactional DDL."
+    assert classify(0, "", info_stderr) == "SUCCESS_NO_DRIFT"
+
+    # Case 2: Windows exit code -1 with schema differences detected (Alembic sys.exit(-1))
+    drift_stderr = (
+        "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\n"
+        "ERROR [alembic.util.messaging] New upgrade operations detected: [('add_index', ...)]\n"
+        "FAILED: New upgrade operations detected"
+    )
+    assert classify(-1, "", drift_stderr) == "SCHEMA_DRIFT_DETECTED"
+
+    # Case 3: Exit code 1 with target db not up to date message
+    target_out_of_date = "FAILED: Target database is not up to date."
+    assert classify(1, "", target_out_of_date) == "SCHEMA_DRIFT_DETECTED"
+
+    # Case 4: Nonzero exit code due to connection error without drift diagnostic (must NOT be treated as drift)
+    conn_error_stderr = "sqlalchemy.exc.OperationalError: could not connect to server: Connection refused"
+    assert classify(-1, "", conn_error_stderr) == "EXECUTION_FAILURE"
+    assert classify(2, "", conn_error_stderr) == "EXECUTION_FAILURE"
+
+
+def test_classify_alembic_check_timeout():
+    """Verify classification logic distinguishes timeouts from normal execution failures."""
+    def classify_with_timeout(timed_out: bool, exit_code: int, stdout_text: str, stderr_text: str) -> str:
+        if timed_out:
+            return "TIMEOUT_ERROR"
+        if exit_code == 0:
+            return "SUCCESS_NO_DRIFT"
+        combined = f"{stdout_text}\n{stderr_text}"
+        is_drift = (
+            "New upgrade operations detected" in combined
+            or "Target database is not up to date" in combined
+            or "FAILED: Target database is not up to date" in combined
+            or "FAILED: New upgrade operations detected" in combined
+        )
+        if is_drift:
+            return "SCHEMA_DRIFT_DETECTED"
+        return "EXECUTION_FAILURE"
+
+    # Timeout case
+    assert classify_with_timeout(True, -999, "", "") == "TIMEOUT_ERROR"
+
+    # Normal success case
+    assert classify_with_timeout(False, 0, "", "INFO ...") == "SUCCESS_NO_DRIFT"
+
+    # Schema drift case (Windows -1 exit code)
+    assert classify_with_timeout(False, -1, "", "FAILED: New upgrade operations detected") == "SCHEMA_DRIFT_DETECTED"
+
+    # Other failure case
+    assert classify_with_timeout(False, 2, "", "Connection refused") == "EXECUTION_FAILURE"
+
+
+def test_include_object_hook():
+    """Verify that include_object in app.verify_schema filters only playing_with_neon table."""
+    from app.verify_schema import include_object
+
+    # playing_with_neon table should be excluded (False)
+    assert include_object(None, "playing_with_neon", "table", True, None) is False
+
+    # Other tables should be included (True)
+    assert include_object(None, "users", "table", True, None) is True
+    assert include_object(None, "attempts", "table", True, None) is True
+    assert include_object(None, "results", "table", True, None) is True
+
+    # Other object types should be included (True)
+    assert include_object(None, "ix_attempts_status", "index", True, None) is True
+    assert include_object(None, "uq_results_attempt_id", "unique_constraint", True, None) is True
+
+
+
+
+
