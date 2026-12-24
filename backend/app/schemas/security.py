@@ -4,9 +4,34 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+ClientSecuritySignalType = Literal[
+    "TAB_SWITCH",
+    "WINDOW_BLUR",
+    "FULLSCREEN_EXIT",
+    "MAX_INTEGRITY_VIOLATIONS",
+]
+
+
+class AttemptSignalCreateRequest(BaseModel):
+    """Payload for student client-side exam integrity signal ingestion."""
+
+    signal_type: ClientSecuritySignalType
+    strike_count: int | None = Field(default=None, ge=1, le=50)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class AttemptSignalCreateResponse(BaseModel):
+    """Response returned after persisting a client integrity signal."""
+
+    id: uuid.UUID
+    attempt_id: uuid.UUID
+    event_type: str
+    created_at: datetime
 
 
 class SecuritySignalItem(BaseModel):

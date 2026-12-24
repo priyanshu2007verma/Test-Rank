@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db_session
+from app.models.audit import AuditLog
 from app.schemas.attempt import (
     AnswerResponse,
     AnswerReviewRequest,
@@ -17,6 +18,10 @@ from app.schemas.attempt import (
     ResultResponse,
 )
 from app.schemas.envelope import ApiResponse, create_success_response
+from app.schemas.security import (
+    AttemptSignalCreateRequest,
+    AttemptSignalCreateResponse,
+)
 from app.security.dependencies import (
     AdminIdentity,
     AuthenticatedIdentity,
@@ -479,3 +484,75 @@ async def get_result_alias(
 ) -> ApiResponse[ResultResponse]:
     """Alias for getting attempt result."""
     return await get_attempt_result(attempt_id, request, identity, db)
+
+
+# ==============================================================================
+# 8. Client Integrity Signal Ingestion
+# ==============================================================================
+
+
+@attempts_router.post(
+    "/{attempt_id}/signals",
+    response_model=ApiResponse[AttemptSignalCreateResponse],
+    status_code=status.HTTP_201_CREATED,
+    summary="Record Client Integrity Signal",
+    description="Records a client-side proctoring violation (TAB_SWITCH, WINDOW_BLUR, FULLSCREEN_EXIT, MAX_INTEGRITY_VIOLATIONS) for an attempt owned by the authenticated student.",
+)
+async def record_attempt_signal(
+    attempt_id: uuid.UUID,
+    payload: AttemptSignalCreateRequest,
+    request: Request,
+    student: StudentIdentity = Depends(require_student),
+    db: AsyncSession = Depends(get_db_session),
+) -> ApiResponse[AttemptSignalCreateResponse]:
+    """Persist a student attempt integrity signal into audit_logs."""
+    service = AttemptService(db)
+    request_id = getattr(request.state, "request_id", "")
+
+    try:
+        attempt, _ = await service.get_attempt(
+            attempt_id=attempt_id,
+            student_id=student.student.id,
+            is_admin=False,
+        )
+    except AttemptNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except AttemptAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+    event_type = f"SECURITY_SIGNAL_{payload.signal_type}"
+    metadata = {
+        **payload.metadata,
+        "attempt_id": str(attempt_id),
+        "test_id": str(attempt.test_id),
+        "signal_type": payload.signal_type,
+    }
+    if payload.strike_count is not None:
+        metadata["strike_count"] = payload.strike_count
+
+    audit = AuditLog(
+        event_type=event_type,
+        actor_id=str(student.student.id),
+        actor_role="ROLE_STUDENT",
+        target_type="ATTEMPT",
+        target_id=str(attempt_id),
+        ip_address=request.client.host if request.client else None,
+        metadata_json=metadata,
+    )
+    db.add(audit)
+    await db.commit()
+    await db.refresh(audit)
+
+    resp = AttemptSignalCreateResponse(
+        id=audit.id,
+        attempt_id=attempt_id,
+        event_type=audit.event_type,
+        created_at=audit.created_at,
+    )
+    return create_success_response(data=resp.model_dump(), request_id=request_id)
