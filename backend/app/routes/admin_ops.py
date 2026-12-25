@@ -5,10 +5,13 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db_session
+from app.models.attempt import Attempt, AttemptAnswer, Result
+from app.models.audit import AuditLog
 from app.schemas.admin_ops import (
     AdminAttemptDetailResponse,
     AdminDashboardResponse,
@@ -241,6 +244,84 @@ async def get_admin_attempt_detail(
             detail=str(exc),
         ) from exc
     return create_success_response(data=data, request_id=request_id)
+
+
+@router.delete(
+    "/attempts/{attempt_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete / Reset Single Attempt",
+    description="Deletes a single student attempt, its answers, result, and attempt signals to grant a retake. Admin only.",
+)
+async def delete_admin_attempt(
+    attempt_id: uuid.UUID,
+    request: Request,
+    admin: AdminIdentity = Depends(require_admin),
+    db: AsyncSession = Depends(get_db_session),
+) -> ApiResponse[dict[str, object]]:
+    """Delete a single attempt so the student can retake the test."""
+    request_id = getattr(request.state, "request_id", "")
+    attempt = await db.scalar(select(Attempt).where(Attempt.id == attempt_id))
+    if not attempt:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Attempt not found.",
+        )
+    test_id_str = str(attempt.test_id)
+    await db.execute(delete(AttemptAnswer).where(AttemptAnswer.attempt_id == attempt_id))
+    await db.execute(delete(Result).where(Result.attempt_id == attempt_id))
+    await db.execute(
+        delete(AuditLog).where(
+            AuditLog.target_type == "ATTEMPT",
+            AuditLog.target_id == str(attempt_id),
+        )
+    )
+    await db.execute(delete(Attempt).where(Attempt.id == attempt_id))
+    await db.commit()
+    return create_success_response(
+        data={"deleted": True, "attempt_id": str(attempt_id), "test_id": test_id_str},
+        request_id=request_id,
+    )
+
+
+@router.post(
+    "/attempts/reset-all",
+    status_code=status.HTTP_200_OK,
+    summary="Reset All Student Attempts",
+    description="Clears all student attempts, answers, results, and attempt signals while keeping tests and questions intact. Admin only.",
+)
+async def reset_all_admin_attempts(
+    request: Request,
+    payload: dict[str, str] = Body(...),
+    admin: AdminIdentity = Depends(require_admin),
+    db: AsyncSession = Depends(get_db_session),
+) -> ApiResponse[dict[str, object]]:
+    """Bulk reset all student attempts after explicit confirmation."""
+    if payload.get("confirm") != "RESET_ALL_ATTEMPTS":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Confirmation string "RESET_ALL_ATTEMPTS" is required.',
+        )
+    request_id = getattr(request.state, "request_id", "")
+    ans_res = await db.execute(delete(AttemptAnswer))
+    res_res = await db.execute(delete(Result))
+    att_res = await db.execute(delete(Attempt))
+    aud_res = await db.execute(
+        delete(AuditLog).where(
+            (AuditLog.target_type == "ATTEMPT")
+            | (AuditLog.event_type.like("SECURITY_SIGNAL_%"))
+        )
+    )
+    await db.commit()
+    return create_success_response(
+        data={
+            "reset": True,
+            "deleted_answers": ans_res.rowcount or 0,
+            "deleted_results": res_res.rowcount or 0,
+            "deleted_attempts": att_res.rowcount or 0,
+            "deleted_signals": aud_res.rowcount or 0,
+        },
+        request_id=request_id,
+    )
 
 
 # ==============================================================================
