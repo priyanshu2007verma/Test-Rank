@@ -13,7 +13,6 @@ from app.config import get_settings
 from app.database import get_db_session
 from app.models.student import Student
 from app.models.user import User
-from app.security.admin_config import is_configured_admin
 from app.security.jwt import TokenExpiredError, TokenInvalidError, decode_access_token
 
 # Bearer token extractor (auto_error=False to allow fallback to cookies)
@@ -100,12 +99,6 @@ async def get_current_identity(
 
     # 1. Resolve Admin Identity
     if role == "ROLE_ADMIN":
-        if not is_configured_admin(sub):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Configured administrator identity is no longer valid.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
         return AdminIdentity(username=sub)
 
     # 2. Resolve Student Identity

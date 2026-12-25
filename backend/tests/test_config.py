@@ -88,8 +88,8 @@ def test_production_rejects_sqlite_database():
             Settings()
 
 
-def test_production_requires_admin_credentials():
-    """Verify that production fails when no admin credential pairs exist."""
+def test_production_allows_jwt_only_without_admin_credentials():
+    """Verify that production boots cleanly without standalone admin credential pairs."""
     env = dict(VALID_PROD_ENV)
     env["ADMIN_1_USERNAME"] = ""
     env["ADMIN_1_PASSWORD_HASH"] = ""
@@ -98,8 +98,8 @@ def test_production_requires_admin_credentials():
     env["ADMIN_3_USERNAME"] = ""
     env["ADMIN_3_PASSWORD_HASH"] = ""
     with patch.dict(os.environ, env):
-        with pytest.raises(ValidationError, match="At least one admin credential pair"):
-            Settings()
+        s = Settings()
+        assert s.ENVIRONMENT == "production"
 
 
 def test_production_requires_csrf_enabled():

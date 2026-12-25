@@ -237,20 +237,7 @@ class Settings(BaseSettings):
                     "CRITICAL: SQLite is not permitted in production. A production-grade database (PostgreSQL) is required."
                 )
 
-            # 3. Fixed Admin Credentials check
-            has_admin = any(
-                bool(
-                    getattr(self, f"ADMIN_{i}_USERNAME")
-                    and getattr(self, f"ADMIN_{i}_PASSWORD_HASH")
-                )
-                for i in (1, 2, 3)
-            )
-            if not has_admin:
-                raise ValueError(
-                    "CRITICAL: At least one admin credential pair (ADMIN_1_USERNAME and ADMIN_1_PASSWORD_HASH) must be configured in production."
-                )
-
-            # 4. CSRF Protection check
+            # 3. CSRF Protection check
             if not self.CSRF_PROTECTION_ENABLED:
                 raise ValueError("CRITICAL: CSRF_PROTECTION_ENABLED cannot be False in production.")
 
